@@ -22,11 +22,12 @@ dependencies = [
     "pytest==9.2.0",
     "ruff==0.17.4",
     "shap==0.54.1",
+    "pandera==0.36.0",
 ]
 
 [project.optional-dependencies]
 # Type stubs and static-analysis support (mirrors the dev block in requirements.txt).
-dev = ["pandas-stubs", "scipy-stubs", "types-PyYAML"]
+dev = ["pandas-stubs", "scipy-stubs", "types-PyYAML", "pyarrow-stubs==20.0.0.20260819"]
 xgboost = ["xgboost==3.0.2"]
 mlflow = ["mlflow==2.19.0"]
 jupyter = ["jupyterlab==4.3.5"]

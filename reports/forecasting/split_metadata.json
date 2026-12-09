@@ -1,0 +1,55 @@
+{
+  "dataset_fingerprint": "629990718c010405",
+  "random_seed": 42,
+  "n_weeks": 170,
+  "start_date": "2022-01-03T00:00:00",
+  "shops": [
+    "SHOP_01",
+    "SHOP_02",
+    "SHOP_03",
+    "SHOP_04",
+    "SHOP_05"
+  ],
+  "part_families": [
+    "ENGINE",
+    "AVIONICS",
+    "AIRFRAME"
+  ],
+  "n_series": 15,
+  "train_end_week": 104,
+  "validation_end_week": 130,
+  "test_end_week": 156,
+  "forecast_horizon": 12,
+  "validation_origins": [
+    104,
+    110,
+    116,
+    122
+  ],
+  "train_shape": [
+    1560,
+    7
+  ],
+  "validation_shape": [
+    390,
+    7
+  ],
+  "test_shape": [
+    390,
+    7
+  ],
+  "future_buffer_shape": [
+    210,
+    7
+  ],
+  "split_dates": {
+    "train_start": "2022-01-03T00:00:00",
+    "train_end": "2023-12-25T00:00:00",
+    "validation_start": "2024-01-01T00:00:00",
+    "validation_end": "2024-06-24T00:00:00",
+    "test_start": "2024-07-01T00:00:00",
+    "test_end": "2024-12-23T00:00:00",
+    "future_buffer_start": "2024-12-30T00:00:00",
+    "future_buffer_end": "2025-03-31T00:00:00"
+  }
+}

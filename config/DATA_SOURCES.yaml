@@ -1,0 +1,17 @@
+sources:
+  - id: DS-02
+    title: NASA C-MAPSS Turbofan Engine Degradation Simulation Data Set
+    publisher: NASA PCoE
+    official_url: https://phm-datasets.s3.amazonaws.com/NASA/6.+Turbofan+Engine+Degradation+Simulation+Data+Set.zip
+    repository_url: https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/
+    local_archive: data/raw/extracted/6. Turbofan Engine Degradation Simulation Data Set/CMAPSSData.zip
+    archive_sha256: 74bef434a34db25c7bf72e668ea4cd52afe5f2cf8e44367c55a82bfd91a5a34f
+    fd002_files:
+      - path: data/raw/fd002/train_FD002.txt
+        sha256: dac6c4dbc4e7c1bdeb5747da3d313d05c395bb99801b44a002b26a2ba13d788f
+      - path: data/raw/fd002/test_FD002.txt
+        sha256: de7b5bf7e998a985c378488480528b7c02cff1406a46740def362dda8d9b4e02
+      - path: data/raw/fd002/RUL_FD002.txt
+        sha256: c851dd96a6ea6998d3c4a8f834d3c8013aa90e93a6ed950dc826ad0655b2906b
+    format: whitespace-delimited text without header
+    licensing: not verified

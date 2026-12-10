@@ -44,18 +44,18 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install -e . --no-deps
-      # NOTE: data/raw (NASA C-MAPSS) and models/*.pkl are gitignored and are
-      # NOT present in a fresh checkout. Artifact-dependent tests
-      # (tests/test_explainability.py, and any test that loads a trained model)
-      # require those artifacts to be provisioned first, e.g.:
-      #   python -m aviation_mro.analytics.eda
-      #   python -m aviation_mro.models.baseline
-      #   python -m aviation_mro.models.anomaly_train
-      #   python -m aviation_mro.analytics.forecasting.train
-      #   python -m aviation_mro.analytics.inventory.pipeline
-      #   python -m aviation_mro.analytics.financial.pipeline
-      #   python -m aviation_mro.explainability.rul_explainer
-      # This job runs the suite as-is; provision artifacts (or attach them as a
-      # CI cache/artifact) to exercise the artifact-dependent tests.
+      # Provision synthetic processed artifacts (seeded generators, no raw
+      # NASA data needed) so dashboard/forecasting/inventory tests execute.
+      - name: Provision synthetic processed artifacts
+        run: |
+          python -m aviation_mro.analytics.forecasting.data_prep
+          python -m aviation_mro.analytics.inventory.data_prep
+      # NOTE: NASA C-MAPSS raw data (data/raw/) and published FD002 processed
+      # data are gitignored and absent from fresh checkouts, so full-data
+      # FD002 tests (ingestion/normalization/publication/parquet/leakage/
+      # integration) and FD001 --run-integration tests skip explicitly with
+      # a reason (see tests/conftest.py). They run unchanged locally with
+      # full data provisioned. Artifact-trained-model tests that can use
+      # synthetic data run here via the provisioning step above.
       - name: Pytest
         run: pytest -q

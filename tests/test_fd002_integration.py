@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 from aviation_mro.persistence.fd002_parquet import current_version_dir
 
@@ -22,7 +23,15 @@ from aviation_mro.persistence.fd002_parquet import build_and_save  # noqa: E402
 
 SRC_DIR = PROJECT_ROOT / "data" / "raw" / "fd002"
 
-OUT_DIR = current_version_dir(PROJECT_ROOT / "data" / "processed" / "fd002")
+try:
+    OUT_DIR = current_version_dir(PROJECT_ROOT / "data" / "processed" / "fd002")
+except FileNotFoundError:
+    OUT_DIR = None
+
+pytestmark = pytest.mark.skipif(
+    OUT_DIR is None or not (SRC_DIR / "train_FD002.txt").exists(),
+    reason="requires raw + published FD002 data (gitignored); provision locally",
+)
 
 
 def _sha256(path: Path) -> str:

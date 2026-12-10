@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -21,11 +22,29 @@ if str(SRC) not in sys.path:
 SRC_DIR = PROJECT_ROOT / "data" / "raw" / "fd002"
 
 
-def test_interrupted_publication(tmp_path):
-    base = tmp_path / "proc"
+@pytest.fixture(scope="module")
+def published_base(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """One real published build shared by the publication tests.
+
+    Each test copies this tree (cheap file copy) instead of rebuilding the
+    full FD002 pipeline for its initial version. The behaviour under test
+    (interrupted/corrupted/severe-rerun builds) still calls
+    ``build_and_save`` for real in every test that needs a second build.
+    """
+    base = tmp_path_factory.mktemp("published") / "proc"
     base.mkdir()
-    # initial version
     build_and_save(SRC_DIR, base)
+    return base
+
+
+def _copy_published(published_base: Path, tmp_path: Path) -> Path:
+    base = tmp_path / "proc"
+    shutil.copytree(published_base, base)
+    return base
+
+
+def test_interrupted_publication(published_base, tmp_path):
+    base = _copy_published(published_base, tmp_path)
     current_before = (base / "CURRENT").read_text().strip()
 
     import aviation_mro.persistence.fd002_parquet as pub
@@ -45,10 +64,8 @@ def test_interrupted_publication(tmp_path):
     assert (base / "CURRENT").read_text().strip() == current_before
 
 
-def test_corrupted_staging_rejected(tmp_path):
-    base = tmp_path / "proc"
-    base.mkdir()
-    build_and_save(SRC_DIR, base)
+def test_corrupted_staging_rejected(published_base, tmp_path):
+    base = _copy_published(published_base, tmp_path)
     current_before = (base / "CURRENT").read_text().strip()
 
     import aviation_mro.persistence.fd002_parquet as pub
@@ -72,10 +89,8 @@ def test_corrupted_staging_rejected(tmp_path):
     assert (base / "CURRENT").read_text().strip() == current_before
 
 
-def test_recovery_after_failure(tmp_path):
-    base = tmp_path / "proc"
-    base.mkdir()
-    build_and_save(SRC_DIR, base)
+def test_recovery_after_failure(published_base, tmp_path):
+    base = _copy_published(published_base, tmp_path)
     # simulate failure
     import aviation_mro.persistence.fd002_parquet as pub
 
@@ -95,10 +110,8 @@ def test_recovery_after_failure(tmp_path):
     assert (base / "CURRENT").exists()
 
 
-def test_successful_rerun_creates_new_version(tmp_path):
-    base = tmp_path / "proc"
-    base.mkdir()
-    build_and_save(SRC_DIR, base)
+def test_successful_rerun_creates_new_version(published_base, tmp_path):
+    base = _copy_published(published_base, tmp_path)
     v1 = (base / "CURRENT").read_text().strip()
     build_and_save(SRC_DIR, base)
     v2 = (base / "CURRENT").read_text().strip()
@@ -107,10 +120,8 @@ def test_successful_rerun_creates_new_version(tmp_path):
     assert (base / "versions" / v2).exists()
 
 
-def test_checksum_consistency(tmp_path):
-    base = tmp_path / "proc"
-    base.mkdir()
-    build_and_save(SRC_DIR, base)
+def test_checksum_consistency(published_base, tmp_path):
+    base = _copy_published(published_base, tmp_path)
     vdir = current_version_dir(base)
 
     def sha(p):
@@ -129,10 +140,8 @@ def test_checksum_consistency(tmp_path):
     assert sha(art) == meta["normalization_artifact_sha256"]
 
 
-def test_reader_consistency(tmp_path):
-    base = tmp_path / "proc"
-    base.mkdir()
-    build_and_save(SRC_DIR, base)
+def test_reader_consistency(published_base, tmp_path):
+    base = _copy_published(published_base, tmp_path)
     vdir = current_version_dir(base)
     tr = pd.read_parquet(vdir / "train_processed.parquet")
     te = pd.read_parquet(vdir / "test_processed.parquet")

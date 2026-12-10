@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 from aviation_mro.persistence.fd002_parquet import current_version_dir
 
@@ -14,7 +15,15 @@ SRC = PROJECT_ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-OUT = current_version_dir(PROJECT_ROOT / "data" / "processed" / "fd002")
+try:
+    OUT = current_version_dir(PROJECT_ROOT / "data" / "processed" / "fd002")
+except FileNotFoundError:
+    OUT = None
+
+pytestmark = pytest.mark.skipif(
+    OUT is None,
+    reason="requires published FD002 processed data (gitignored); build locally",
+)
 
 
 def test_train_shape():

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -32,19 +34,133 @@ def pytest_configure(config: pytest.Config) -> None:
     )
 
 
-def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """Skip integration tests unless ``--run-integration`` was passed.
+def _published_fd002_present(project_root: Path) -> bool:
+    """True when a published FD002 processed version exists locally."""
+    try:
+        from aviation_mro.persistence.fd002_parquet import current_version_dir
 
-    The skip is explicit (shows as ``SKIPPED`` with a reason), not silent.
+        current_version_dir(project_root / "data" / "processed" / "fd002")
+    except (FileNotFoundError, ImportError):
+        return False
+    return True
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Skip slow integration tests and tests whose gitignored data is absent.
+
+    Skips are explicit (``SKIPPED`` with a reason), never silent. When the
+    required raw NASA data / published artifacts are present (local full-data
+    runs, or CI steps that provision synthetic processed artifacts) the tests
+    run unchanged with all assertions intact.
     """
-    if config.getoption("--run-integration"):
-        return
-    skip_marker = pytest.mark.skip(
-        reason="integration test (trains on real FD001 data); run with --run-integration"
+    project_root = Path(__file__).resolve().parents[1]
+    raw_fd002 = (project_root / "data" / "raw" / "fd002" / "train_FD002.txt").exists()
+    zip_fd002 = (
+        project_root
+        / "data"
+        / "raw"
+        / "extracted"
+        / "6. Turbofan Engine Degradation Simulation Data Set"
+        / "CMAPSSData.zip"
+    ).exists()
+    published_fd002 = _published_fd002_present(project_root)
+    demand_parquet = project_root / "data" / "processed" / "maintenance_demand.parquet"
+    inventory_parquet = project_root / "data" / "processed" / "inventory_data.parquet"
+    fd001_raw = (project_root / "data" / "raw" / "fd001" / "train_FD001.txt").exists()
+    models_dir = project_root / "models"
+    rul_model = (models_dir / "baseline_rul_model_v2.pkl").exists() or (
+        models_dir / "baseline_rul_model.pkl"
+    ).exists()
+    any_model_pkl = models_dir.exists() and any(models_dir.glob("*.pkl"))
+
+    fd002_raw_reason = "requires local NASA FD002 raw data (gitignored); provision data/raw/fd002"
+    fd002_zip_reason = (
+        "requires local NASA FD002 archive (gitignored); provision data/raw/extracted"
     )
+    demand_reason = (
+        "requires synthetic maintenance_demand.parquet; run "
+        "python -m aviation_mro.analytics.forecasting.data_prep"
+    )
+    inventory_reason = (
+        "requires synthetic inventory_data.parquet; run "
+        "python -m aviation_mro.analytics.inventory.data_prep"
+    )
+    rul_model_reason = "requires trained RUL model artefact under models/ (gitignored)"
+    fd001_raw_reason = "requires local NASA FD001 raw data (gitignored); provision data/raw/fd001"
+
     for item in items:
-        if "integration" in item.keywords:
-            item.add_marker(skip_marker)
+        if "integration" in item.keywords and not config.getoption("--run-integration"):
+            item.add_marker(
+                pytest.mark.skip(
+                    reason="integration test (trains on real FD001 data); "
+                    "run with --run-integration"
+                )
+            )
+            continue
+
+        filename = item.path.name
+        if filename == "test_fd002_ingestion.py" and not zip_fd002:
+            item.add_marker(pytest.mark.skip(reason=fd002_zip_reason))
+        elif filename in {"test_fd002_normalization.py", "test_fd002_publication.py"}:
+            if not raw_fd002:
+                item.add_marker(pytest.mark.skip(reason=fd002_raw_reason))
+        elif filename in {"test_fd002_parquet.py", "test_fd002_leakage.py"}:
+            if not published_fd002:
+                item.add_marker(
+                    pytest.mark.skip(reason="requires published FD002 processed data (gitignored)")
+                )
+        elif filename == "test_dashboard.py" and item.name == "test_maintenance_demand_schema":
+            if not demand_parquet.exists():
+                item.add_marker(pytest.mark.skip(reason=demand_reason))
+        elif filename == "test_dashboard.py" and item.name == "test_inventory_data_schema":
+            if not inventory_parquet.exists():
+                item.add_marker(pytest.mark.skip(reason=inventory_reason))
+        elif (
+            filename == "test_forecasting_multi_target.py"
+            and item.name
+            in {
+                "test_run_pipeline_for_each_target",
+                "test_pipeline_saves_per_target_models",
+                "test_seasonal_naive_better_than_naive",
+                "test_results_have_required_metrics",
+            }
+            and not demand_parquet.exists()
+        ):
+            item.add_marker(pytest.mark.skip(reason=demand_reason))
+        elif (
+            filename == "test_explainability.py"
+            and item.name
+            in {
+                "test_explainer_matches_model",
+                "test_artifact_card_result_order_match",
+                "test_reconstruction_matches_artifact_order",
+                "test_reconstruction_matches_card_feature_config",
+                "test_global_consistency_passed",
+                "test_local_base_plus_shap_equals_prediction",
+                "test_global_importance_sorted_and_finite",
+                "test_metadata_present",
+                "test_local_explanations_have_feature_values",
+                "test_json_roundtrip",
+            }
+            and not rul_model
+        ):
+            item.add_marker(pytest.mark.skip(reason=rul_model_reason))
+        elif (
+            filename == "test_baseline.py"
+            and item.name == "test_dataset_fingerprint_returns_dict"
+            and not fd001_raw
+        ):
+            item.add_marker(pytest.mark.skip(reason=fd001_raw_reason))
+        elif (
+            filename == "test_model_registry_service.py"
+            and item.name
+            in {
+                "test_training_date_from_file_mtime_not_invented",
+                "test_artifact_paths_point_to_real_files",
+            }
+            and not any_model_pkl
+        ):
+            item.add_marker(pytest.mark.skip(reason=rul_model_reason))
 
 
 # Column names matching the FD001 dataset

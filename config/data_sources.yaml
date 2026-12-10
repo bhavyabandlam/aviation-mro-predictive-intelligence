@@ -1,0 +1,99 @@
+# Data source register (SRS v1.1 §5.3, FR-01).
+# Machine-readable companion to docs/DATA_SOURCES.md.
+# status: active | deferred | optional | not_loaded
+
+sources:
+  DS-01:
+    title: NASA C-MAPSS FD001 Turbofan Degradation (simulated)
+    publisher: NASA Prognostics Center of Excellence
+    type: simulated_benchmark
+    status: active
+    local_path: data/raw/fd001
+    files:
+      - train_FD001.txt
+      - test_FD001.txt
+      - RUL_FD001.txt
+    format: whitespace_delimited_text
+    used_by: [eda, rul, anomaly]
+    notes: Simulated run-to-failure benchmark; not real fleet records.
+
+  DS-02:
+    title: NASA N-CMAPSS (Commercial Modular Aero-Propulsion System Simulation)
+    publisher: NASA PCoE
+    type: simulated_benchmark
+    status: deferred
+    local_path: null
+    used_by: []
+    notes: Deferred until DS-01 ingestion and quality gates pass (SRS §5.3).
+
+  DS-03:
+    title: BTS Airline On-Time Performance
+    publisher: US Bureau of Transportation Statistics
+    type: public_operational
+    status: not_loaded
+    local_path: null
+    used_by: []
+    notes: >
+      Optional separate operational-performance analysis. Must NOT be joined to
+      NASA engine IDs or used to infer engine causation (SRS §5.3, DS-04/DS-05).
+
+  DS-04:
+    title: OurAirports reference data
+    publisher: OurAirports
+    type: public_reference
+    status: optional
+    local_path: null
+    used_by: []
+    notes: Public-domain airport reference; only if airport-level analysis is built.
+
+  DS-05:
+    title: Synthetic MRO weekly demand
+    publisher: internal (generated)
+    type: synthetic
+    status: active
+    local_path: data/processed/maintenance_demand.parquet
+    generator: aviation_mro.analytics.forecasting.data_prep
+    random_seed: 42
+    used_by: [forecasting, inventory, financial]
+
+  DS-06:
+    title: Synthetic inventory part master
+    publisher: internal (generated)
+    type: synthetic
+    status: active
+    local_path: data/processed/inventory_data.parquet
+    generator: aviation_mro.analytics.inventory.data_prep
+    random_seed: 42
+    used_by: [inventory, financial]
+
+  DS-07:
+    title: Synthetic financial cost parameters
+    publisher: internal (generated)
+    type: synthetic
+    status: active
+    local_path: data/processed
+    generator: aviation_mro.analytics.financial.data_prep
+    random_seed: 42
+    used_by: [financial]
+
+  DS-08:
+    title: NASA C-MAPSS FD002 Turbofan Engine Degradation Simulation (six operating conditions)
+    publisher: NASA PCoE
+    type: simulated_benchmark
+    status: active
+    official_url: https://phm-datasets.s3.amazonaws.com/NASA/6.+Turbofan+Engine+Degradation+Simulation+Data+Set.zip
+    repository_url: https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/
+    local_path: data/raw/fd002
+    local_archive: data/raw/extracted/6. Turbofan Engine Degradation Simulation Data Set/CMAPSSData.zip
+    archive_sha256: 74bef434a34db25c7bf72e668ea4cd52afe5f2cf8e44367c55a82bfd91a5a34f
+    files:
+      - path: data/raw/fd002/train_FD002.txt
+        sha256: dac6c4dbc4e7c1bdeb5747da3d313d05c395bb99801b44a002b26a2ba13d788f
+      - path: data/raw/fd002/test_FD002.txt
+        sha256: de7b5bf7e998a985c378488480528b7c02cff1406a46740def362dda8d9b4e02
+      - path: data/raw/fd002/RUL_FD002.txt
+        sha256: c851dd96a6ea6998d3c4a8f834d3c8013aa90e93a6ed950dc826ad0655b2906b
+    format: whitespace_delimited_text
+    licensing: not verified
+    used_by: [fd002_ingestion, fd002_validation, fd002_normalization, fd002_features, fd002_rul, fd002_parquet]
+    notes: Six operating conditions / one fault mode (FD002 subset of the C-MAPSS archive); raw files are gitignored and must be provisioned locally for full-data tests.

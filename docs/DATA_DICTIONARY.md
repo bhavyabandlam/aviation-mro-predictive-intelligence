@@ -69,7 +69,7 @@ Raw sensor values are overwritten in processed Parquet by condition-normalized v
 - Processed: `data/processed/fd002/`
 - Normalization artifact: `models/fd002_condnorm_v1.pkl`
 - Metadata: `data/processed/fd002/metadata.json` (checksums, row counts, schema version)
-- Source: NASA C-MAPSS DS-02 (see `docs/DATA_SOURCES.md`, `config/data_sources.yaml`)
+- Source: NASA C-MAPSS DS-08 (see `docs/DATA_SOURCES.md`, `config/data_sources.yaml`)
 
 ## 11. Documentation gaps
 

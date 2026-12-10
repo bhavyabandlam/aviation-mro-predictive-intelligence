@@ -1,0 +1,810 @@
+{
+  "target_column": "labour_hours",
+  "dataset_fingerprint": "629990718c010405",
+  "random_seed": 42,
+  "forecast_horizon": 12,
+  "n_series": 15,
+  "series_ids": [
+    "SHOP_01_ENGINE",
+    "SHOP_01_AVIONICS",
+    "SHOP_01_AIRFRAME",
+    "SHOP_02_ENGINE",
+    "SHOP_02_AVIONICS",
+    "SHOP_02_AIRFRAME",
+    "SHOP_03_ENGINE",
+    "SHOP_03_AVIONICS",
+    "SHOP_03_AIRFRAME",
+    "SHOP_04_ENGINE",
+    "SHOP_04_AVIONICS",
+    "SHOP_04_AIRFRAME",
+    "SHOP_05_ENGINE",
+    "SHOP_05_AVIONICS",
+    "SHOP_05_AIRFRAME"
+  ],
+  "split": {
+    "train_weeks": "1-104",
+    "validation_weeks": "105-130",
+    "test_weeks": "131-156",
+    "validation_origins": [
+      104,
+      110,
+      116,
+      122
+    ]
+  },
+  "seasonal_candidates": {
+    "52": {
+      "mae": 18.925314457919328,
+      "rmse": 23.215261404100904,
+      "wape": 0.3917780475482613,
+      "better_than_naive": true,
+      "naive_mae": 30.44384331998576
+    },
+    "13": {
+      "mae": 26.95937590997136,
+      "rmse": 31.3762083802115,
+      "wape": 0.5560274490958346,
+      "better_than_naive": true,
+      "naive_mae": 30.44384331998576
+    }
+  },
+  "selected_seasonal_period": 52,
+  "validation_aggregate": {
+    "naive": {
+      "mae": 16.995989216939233,
+      "rmse": 20.086510521104138,
+      "wape": 0.6096040884788625,
+      "n_series": 15
+    },
+    "seasonal_naive": {
+      "mae": 13.765696077495834,
+      "rmse": 16.957610317435172,
+      "wape": 0.4973500217657719,
+      "n_series": 15
+    }
+  },
+  "test_aggregate": {
+    "naive": {
+      "mae": 16.460405258704462,
+      "rmse": 18.72922850897341,
+      "wape": 0.8205785194845225,
+      "coverage": 0.6888888888888888
+    },
+    "seasonal_naive": {
+      "mae": 10.220534266775102,
+      "rmse": 13.043390344086282,
+      "wape": 0.5433283866331162,
+      "coverage": 0.43888888888888894
+    }
+  },
+  "per_series_test_results": {
+    "SHOP_01_ENGINE": {
+      "naive": {
+        "mae": 13.691947236028042,
+        "rmse": 17.059536231102445,
+        "wape": 0.41674640314395284,
+        "empirical_coverage": 1.0,
+        "target_coverage": 0.95,
+        "avg_interval_width": 65.168126741728,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      "seasonal_naive": {
+        "mae": 14.422935656120382,
+        "rmse": 19.638782618232543,
+        "wape": 0.43899574354542353,
+        "empirical_coverage": 0.4166666666666667,
+        "target_coverage": 0.95,
+        "avg_interval_width": 28.249899373570646,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      }
+    },
+    "SHOP_01_AVIONICS": {
+      "naive": {
+        "mae": 9.372882413431467,
+        "rmse": 10.759373711761919,
+        "wape": 1.0,
+        "empirical_coverage": 0.8333333333333334,
+        "target_coverage": 0.95,
+        "avg_interval_width": 22.510885668572502,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      "seasonal_naive": {
+        "mae": 6.795158889486905,
+        "rmse": 9.001221077252275,
+        "wape": 0.7249807038813748,
+        "empirical_coverage": 0.5833333333333334,
+        "target_coverage": 0.95,
+        "avg_interval_width": 22.709155717386693,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      }
+    },
+    "SHOP_01_AIRFRAME": {
+      "naive": {
+        "mae": 14.92243720105872,
+        "rmse": 17.438781145640245,
+        "wape": 1.0,
+        "empirical_coverage": 0.5833333333333334,
+        "target_coverage": 0.95,
+        "avg_interval_width": 22.804382958817957,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      "seasonal_naive": {
+        "mae": 10.197709486538068,
+        "rmse": 11.822920660005941,
+        "wape": 0.6833809617784525,
+        "empirical_coverage": 0.25,
+        "target_coverage": 0.95,
+        "avg_interval_width": 27.1368640400367,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      }
+    },
+    "SHOP_02_ENGINE": {
+      "naive": {
+        "mae": 26.411458406561636,
+        "rmse": 28.365305704940667,
+        "wape": 0.8438354564949231,
+        "empirical_coverage": 0.5833333333333334,
+        "target_coverage": 0.95,
+        "avg_interval_width": 55.1374007208519,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      "seasonal_naive": {
+        "mae": 10.78729248360966,
+        "rmse": 12.587555007230883,
+        "wape": 0.3446496492972741,
+        "empirical_coverage": 0.5,
+        "target_coverage": 0.95,
+        "avg_interval_width": 34.803290032504414,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      }
+    },
+    "SHOP_02_AVIONICS": {
+      "naive": {
+        "mae": 9.979846527196612,
+        "rmse": 11.711908475615786,
+        "wape": 1.0,
+        "empirical_coverage": 0.6666666666666666,
+        "target_coverage": 0.95,
+        "avg_interval_width": 18.57037868902091,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      "seasonal_naive": {
+        "mae": 6.731341124192678,
+        "rmse": 8.383025483190254,
+        "wape": 0.674493450961269,
+        "empirical_coverage": 0.5833333333333334,
+        "target_coverage": 0.95,
+        "avg_interval_width": 14.354212982594566,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      }
+    },
+    "SHOP_02_AIRFRAME": {
+      "naive": {
+        "mae": 17.528251157296932,
+        "rmse": 21.114371930462507,
+        "wape": 1.0,
+        "empirical_coverage": 0.5833333333333334,
+        "target_coverage": 0.95,
+        "avg_interval_width": 46.021215449605116,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      "seasonal_naive": {
+        "mae": 12.615414395349504,
+        "rmse": 15.623771815001993,
+        "wape": 0.719718942987519,
+        "empirical_coverage": 0.25,
+        "target_coverage": 0.95,
+        "avg_interval_width": 20.325069647478433,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      }
+    },
+    "SHOP_03_ENGINE": {
+      "naive": {
+        "mae": 13.469651096078051,
+        "rmse": 14.53468524014925,
+        "wape": 0.6247867689305237,
+        "empirical_coverage": 0.9166666666666666,
+        "target_coverage": 0.95,
+        "avg_interval_width": 32.93772338487886,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      "seasonal_naive": {
+        "mae": 9.805808469913407,
+        "rmse": 11.306562546608316,
+        "wape": 0.4548402439653852,
+        "empirical_coverage": 0.4166666666666667,
+        "target_coverage": 0.95,
+        "avg_interval_width": 23.484022886111475,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      }
+    },
+    "SHOP_03_AVIONICS": {
+      "naive": {
+        "mae": 6.854917959185148,
+        "rmse": 8.256021486682416,
+        "wape": 0.4916876436219055,
+        "empirical_coverage": 0.75,
+        "target_coverage": 0.95,
+        "avg_interval_width": 32.48454553766936,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      "seasonal_naive": {
+        "mae": 7.090359244800463,
+        "rmse": 8.962811976000864,
+        "wape": 0.5085753104947658,
+        "empirical_coverage": 0.5,
+        "target_coverage": 0.95,
+        "avg_interval_width": 19.13292647583457,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      }
+    },
+    "SHOP_03_AIRFRAME": {
+      "naive": {
+        "mae": 14.752659632658286,
+        "rmse": 16.561864870874548,
+        "wape": 1.0,
+        "empirical_coverage": 0.75,
+        "target_coverage": 0.95,
+        "avg_interval_width": 40.71012581794221,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      "seasonal_naive": {
+        "mae": 6.85358060263063,
+        "rmse": 10.637813862714559,
+        "wape": 0.4645657646339721,
+        "empirical_coverage": 0.5,
+        "target_coverage": 0.95,
+        "avg_interval_width": 22.417366185956116,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      }
+    },
+    "SHOP_04_ENGINE": {
+      "naive": {
+        "mae": 28.672388343040414,
+        "rmse": 34.023579346990196,
+        "wape": 1.0,
+        "empirical_coverage": 0.3333333333333333,
+        "target_coverage": 0.95,
+        "avg_interval_width": 29.86177012892519,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      "seasonal_naive": {
+        "mae": 14.398132490030607,
+        "rmse": 21.28024550239456,
+        "wape": 0.5021602078546565,
+        "empirical_coverage": 0.3333333333333333,
+        "target_coverage": 0.95,
+        "avg_interval_width": 24.048153130457063,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      }
+    },
+    "SHOP_04_AVIONICS": {
+      "naive": {
+        "mae": 5.11268604767844,
+        "rmse": 5.901115239670242,
+        "wape": 0.7449934933938535,
+        "empirical_coverage": 0.4166666666666667,
+        "target_coverage": 0.95,
+        "avg_interval_width": 10.368746395624333,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      "seasonal_naive": {
+        "mae": 5.398635708180617,
+        "rmse": 6.596973579941035,
+        "wape": 0.7866605612571413,
+        "empirical_coverage": 0.4166666666666667,
+        "target_coverage": 0.95,
+        "avg_interval_width": 9.3883800609719,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      }
+    },
+    "SHOP_04_AIRFRAME": {
+      "naive": {
+        "mae": 20.844042433038243,
+        "rmse": 24.916551047638883,
+        "wape": 1.0,
+        "empirical_coverage": 0.5,
+        "target_coverage": 0.95,
+        "avg_interval_width": 44.76679527437616,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      "seasonal_naive": {
+        "mae": 7.780421076437801,
+        "rmse": 9.767551817745613,
+        "wape": 0.37326833801228837,
+        "empirical_coverage": 0.5,
+        "target_coverage": 0.95,
+        "avg_interval_width": 35.42827485318186,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      }
+    },
+    "SHOP_05_ENGINE": {
+      "naive": {
+        "mae": 15.359415161242602,
+        "rmse": 17.34983047712603,
+        "wape": 0.6339708697975662,
+        "empirical_coverage": 0.6666666666666666,
+        "target_coverage": 0.95,
+        "avg_interval_width": 32.963241067255694,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      "seasonal_naive": {
+        "mae": 13.252947665044493,
+        "rmse": 15.85020242076665,
+        "wape": 0.5470249140599535,
+        "empirical_coverage": 0.5,
+        "target_coverage": 0.95,
+        "avg_interval_width": 37.23261544182302,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      }
+    },
+    "SHOP_05_AVIONICS": {
+      "naive": {
+        "mae": 9.662043387814666,
+        "rmse": 10.84890712167332,
+        "wape": 0.7704517789774672,
+        "empirical_coverage": 0.8333333333333334,
+        "target_coverage": 0.95,
+        "avg_interval_width": 18.177702539051186,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      "seasonal_naive": {
+        "mae": 6.6104152153220666,
+        "rmse": 7.924202870251726,
+        "wape": 0.5271148097769539,
+        "empirical_coverage": 0.4166666666666667,
+        "target_coverage": 0.95,
+        "avg_interval_width": 14.623604927701287,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      }
+    },
+    "SHOP_05_AIRFRAME": {
+      "naive": {
+        "mae": 40.27145187825767,
+        "rmse": 42.09659560427269,
+        "wape": 0.782205377907648,
+        "empirical_coverage": 0.9166666666666666,
+        "target_coverage": 0.95,
+        "avg_interval_width": 54.697780742315494,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      "seasonal_naive": {
+        "mae": 20.567861493969257,
+        "rmse": 26.26721392395707,
+        "wape": 0.39949619699031413,
+        "empirical_coverage": 0.4166666666666667,
+        "target_coverage": 0.95,
+        "avg_interval_width": 38.13593284916661,
+        "calibration_empirical_coverage": 0.3333333333333333,
+        "n_residuals_per_horizon": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      }
+    }
+  },
+  "limitations": [
+    "Data is SYNTHETIC (source: synthetic_mro_v1) \u2014 not real maintenance records",
+    "Seasonal patterns were built into the generator; actual seasonal strength evaluated from training data",
+    "Prediction intervals use empirical quantile method on validation residuals \u2014 approximate coverage",
+    "WAPE is undefined (NaN) for series with zero demand throughout evaluation window",
+    "Test evaluation uses only first 12 weeks of test set; weeks 143-156 held out as future buffer",
+    "Only naive and seasonal-naive baselines implemented; advanced models deferred"
+  ]
+}

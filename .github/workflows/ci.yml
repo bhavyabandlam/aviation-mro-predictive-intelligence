@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, format and types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -e . --no-deps
+      - name: Ruff lint
+        run: ruff check .
+      - name: Ruff format check
+        run: ruff format --check .
+      - name: Mypy (src)
+        run: mypy src
+
+  tests:
+    name: Pytest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -e . --no-deps
+      # Provision synthetic processed artifacts (seeded generators, no raw
+      # NASA data needed) so dashboard/forecasting/inventory tests execute.
+      - name: Provision synthetic processed artifacts
+        run: |
+          python -m aviation_mro.analytics.forecasting.data_prep
+          python -m aviation_mro.analytics.inventory.data_prep
+      # NOTE: NASA C-MAPSS raw data (data/raw/) and published FD002 processed
+      # data are gitignored and absent from fresh checkouts, so full-data
+      # FD002 tests (ingestion/normalization/publication/parquet/leakage/
+      # integration) and FD001 --run-integration tests skip explicitly with
+      # a reason (see tests/conftest.py). They run unchanged locally with
+      # full data provisioned. Artifact-trained-model tests that can use
+      # synthetic data run here via the provisioning step above.
+      - name: Pytest
+        run: pytest -q

@@ -73,3 +73,10 @@ module = [
     "scipy.*",
 ]
 ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+# "." enables historical `from src.aviation_mro...` imports in FD001 suites
+# under the bare `pytest` console script (CI), which unlike
+# `python -m pytest` does not add the cwd to sys.path. "src" makes the
+# installed-layout package importable without an editable install.
+pythonpath = [".", "src"]

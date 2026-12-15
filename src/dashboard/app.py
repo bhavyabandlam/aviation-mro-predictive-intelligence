@@ -36,6 +36,8 @@ setup_logging()
 
 import streamlit as st  # noqa: E402
 
+from dashboard.components import AeroSidebar, AeroSidebarStatus, AeroTopBar  # noqa: E402
+from dashboard.theme import apply_theme  # noqa: E402
 from dashboard.views import (  # noqa: E402
     anomaly,
     eda,
@@ -53,36 +55,88 @@ def main() -> None:
     """Configure navigation and run the selected page."""
     st.set_page_config(
         page_title="Aviation MRO Predictive Intelligence",
-        page_icon="✈️",
         layout="wide",
         initial_sidebar_state="expanded",
     )
+    apply_theme()
+    AeroSidebar()
+    AeroTopBar()
 
     pages = [
-        st.Page(executive.render, title="Executive Overview", url_path="home", default=True),
-        st.Page(eda.render, title="Data Explorer & Quality", url_path="eda"),
+        st.Page(
+            executive.render,
+            title="Executive Overview",
+            url_path="home",
+            default=True,
+            icon=":material/space_dashboard:",
+        ),
+        st.Page(
+            eda.render,
+            title="Data Explorer & Quality",
+            url_path="eda",
+            icon=":material/query_stats:",
+        ),
         st.Page(
             rul.render,
             title="Engine Health & RUL",
             url_path="rul",
+            icon=":material/health_and_safety:",
         ),
-        st.Page(anomaly.render, title="Anomaly Analysis", url_path="anomaly"),
-        st.Page(forecasting.render, title="Maintenance Forecasting", url_path="forecasting"),
-        st.Page(inventory.render, title="Inventory Intelligence", url_path="inventory"),
-        st.Page(financial.render, title="Financial Scenarios", url_path="financial"),
+        st.Page(
+            anomaly.render,
+            title="Anomaly Analysis",
+            url_path="anomaly",
+            icon=":material/warning:",
+        ),
+        st.Page(
+            forecasting.render,
+            title="Maintenance Forecasting",
+            url_path="forecasting",
+            icon=":material/calendar_month:",
+        ),
+        st.Page(
+            inventory.render,
+            title="Inventory Intelligence",
+            url_path="inventory",
+            icon=":material/inventory_2:",
+        ),
+        st.Page(
+            financial.render,
+            title="Financial Scenarios",
+            url_path="financial",
+            icon=":material/account_balance:",
+        ),
         st.Page(
             explainability.render,
             title="Model Performance & Explainability",
             url_path="explainability",
+            icon=":material/insights:",
         ),
         st.Page(
             provenance.render,
             title="Data Sources & Model Registry",
             url_path="provenance",
+            icon=":material/database:",
         ),
     ]
 
-    navigation = st.navigation(pages, position="sidebar")
+    navigation = st.navigation(pages, position="hidden")
+    nav_groups = {
+        "Overview": pages[:2],
+        "Engine Health": pages[2:4],
+        "Planning & Cost": pages[4:7],
+        "Governance": pages[7:],
+    }
+    with st.sidebar:
+        st.markdown(
+            '<div class="aero-nav-group">Command Modules</div>',
+            unsafe_allow_html=True,
+        )
+        for group, group_pages in nav_groups.items():
+            st.markdown(f'<div class="aero-nav-group">{group}</div>', unsafe_allow_html=True)
+            for page in group_pages:
+                st.page_link(page, width="stretch")
+    AeroSidebarStatus()
     navigation.run()
 
 

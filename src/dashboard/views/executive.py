@@ -1,4 +1,4 @@
-"""Executive Overview page.
+"""Executive Overview view for the AEROCORE OS analytics workspace.
 
 Aggregates headline results from Sections 9.1-9.6 into a single landing
 screen. All figures are read from saved artefacts; missing artefacts are
@@ -9,8 +9,10 @@ from __future__ import annotations
 
 from typing import Any
 
+import pandas as pd
 import streamlit as st
 
+from dashboard import charts
 from dashboard import components as ui
 from dashboard import data_loader as dl
 
@@ -22,10 +24,11 @@ def _build_rul_summary(card: dict[str, Any] | None) -> dict[str, Any]:
     return {
         "available": True,
         "best_model": card.get("best_model", "n/a"),
+        "n_features": card.get("n_features"),
         "test_mae": test.get("mae"),
         "test_rmse": test.get("rmse"),
         "test_r2": test.get("r2"),
-        "n_features": card.get("n_features"),
+        "per_engine_mae": card.get("test_per_engine_errors", {}) or {},
     }
 
 
@@ -33,13 +36,13 @@ def _build_anomaly_summary(card: dict[str, Any] | None) -> dict[str, Any]:
     if not card:
         return {"available": False}
     test = card.get("test_flagged_summary", {}) or {}
-    val = card.get("val_flagged_summary", {}) or {}
+    dist = card.get("score_distributions", {}) or {}
     return {
         "available": True,
-        "threshold": card.get("default_threshold"),
         "test_rate": test.get("anomaly_rate"),
         "test_flagged": test.get("n_flagged"),
-        "val_rate": val.get("anomaly_rate"),
+        "test_total": test.get("n_total"),
+        "score_dist": dist,
     }
 
 
@@ -61,14 +64,13 @@ def _build_forecast_summary(res: dict[str, Any] | None) -> dict[str, Any]:
 def _build_inventory_summary(inv: dict[str, Any] | None) -> dict[str, Any]:
     if not inv:
         return {"available": False}
-    meta = inv.get("metadata", {}) or {}
-    validation = inv.get("validation", {}) or {}
+    valuation = inv.get("valuation_summary", {}) or {}
+    by_family = valuation.get("by_family", []) or []
     return {
         "available": True,
-        "n_parts": meta.get("n_parts"),
-        "n_recommendations": len(inv.get("recommendations", []) or []),
-        "is_valid": validation.get("is_valid"),
-        "families": meta.get("part_families", []),
+        "n_parts": (inv.get("metadata", {}) or {}).get("n_parts"),
+        "total_value": valuation.get("total_inventory_value"),
+        "by_family": by_family,
     }
 
 
@@ -77,45 +79,25 @@ def _build_financial_summary(fin: dict[str, Any] | None) -> dict[str, Any]:
         return {"available": False}
     kpis = fin.get("financial_kpis", {}) or {}
     cb = kpis.get("cost_breakdown", {}) or {}
-    scen = fin.get("scenario_analysis", {}) or {}
-    avoid = kpis.get("predictive_maintenance_avoidance", {}) or {}
     return {
         "available": True,
         "total_cost": cb.get("total_maintenance_cost"),
-        "cost_per_flight_hour": (kpis.get("cost_per_flight_hour", {}) or {}).get("value"),
-        "avoidance": avoid.get("value"),
-        "best_scenario": scen.get("best_scenario"),
-        "best_savings": scen.get("best_savings"),
+        "breakdown": {
+            k: cb.get(k)
+            for k in ("labor_cost", "parts_cost", "downtime_cost", "holding_cost", "stockout_cost")
+            if cb.get(k) is not None
+        },
     }
 
 
 def render() -> None:
-    """Render the Executive Overview page."""
-    st.set_page_config(page_title="Executive Overview", page_icon="✈️", layout="wide")
-    ui.page_header(
-        "Executive Overview",
-        "Aggregates headline results from Sections 9.1-9.6 into a single landing screen.",
-        "mixed",
+    """Render the Executive Overview."""
+    ui.AeroCommandHeader(
+        title="Executive Overview",
+        subtitle="Saved engine-health results and synthetic MRO planning indicators",
+        source_kinds=["mixed"],
+        eyebrow="COMMAND CONSOLE / PORTFOLIO SUMMARY",
     )
-    st.info(
-        "This platform blends the **NASA C-MAPSS FD001** simulated turbofan "
-        "benchmark (EDA, RUL prediction, anomaly detection) with **synthetic "
-        "MRO business data** (forecasting, inventory, financial analytics). "
-        "All business figures are synthetic and not real airline records."
-    )
-
-    # ---- Data freshness ----------------------------------------------------
-    ui.section("Data Freshness")
-    ui.freshness_badge(dl.REPORTS_DIR / "model_card_baseline_v2.json", "RUL model card")
-    ui.freshness_badge(dl.REPORTS_DIR / "anomaly_model_card.json", "Anomaly model card")
-    ui.freshness_badge(dl.REPORTS_DIR / "forecasting" / "forecast_results.json", "Forecast results")
-    ui.freshness_badge(
-        dl.REPORTS_DIR / "inventory" / "inventory_analysis.json", "Inventory analysis"
-    )
-    ui.freshness_badge(
-        dl.REPORTS_DIR / "financial" / "financial_analysis.json", "Financial analysis"
-    )
-    st.divider()
 
     rul = _build_rul_summary(dl.load_rul_model_card())
     anomaly = _build_anomaly_summary(dl.load_anomaly_model_card())
@@ -123,105 +105,230 @@ def render() -> None:
     inventory = _build_inventory_summary(dl.load_inventory_analysis())
     financial = _build_financial_summary(dl.load_financial_analysis())
 
-    # ---- Model & analytics health cards -----------------------------------
-    ui.section("Model & Analytics Health")
-    cards: list[dict[str, Any]] = []
+    summary_facts: list[dict[str, Any]] = []
     if rul["available"]:
-        cards.append(
-            {
-                "label": "RUL Test R2",
-                "value": ui.fmt_num(rul["test_r2"]),
-                "helper": f"Best model: {rul['best_model']} (NASA FD001)",
-            }
+        summary_facts.append(
+            {"label": "RUL test MAE", "value": f"{ui.fmt_num(rul['test_mae'], 2)} cycles"}
         )
     if anomaly["available"]:
-        cards.append(
+        summary_facts.append(
             {
-                "label": "Anomaly Rate (test)",
-                "value": ui.fmt_pct((anomaly["test_rate"] or 0) * 100, 2),
-                "helper": f"{anomaly['test_flagged']} flagged obs (NASA FD001)",
+                "label": "Anomaly candidates",
+                "value": f"{anomaly['test_flagged']:,} / {anomaly['test_total']:,}",
+                "helper": (
+                    f"{ui.fmt_pct((anomaly['test_rate'] or 0) * 100, 2)} "
+                    "of test observations"
+                ),
             }
         )
     if forecast["available"]:
-        cards.append(
+        summary_facts.append(
             {
-                "label": "Forecast WAPE (test)",
-                "value": ui.fmt_num(forecast["test_wape"]),
-                "helper": f"Seasonal-naive, period={forecast['selected_period']} (synthetic)",
+                "label": "Forecast test WAPE",
+                "value": ui.fmt_pct(float(forecast["test_wape"] or 0.0) * 100, 1),
+                "helper": f"Seasonal-naive · {forecast['n_series']} synthetic series",
             }
         )
-    if inventory["available"]:
-        cards.append(
-            {
-                "label": "Inventory Parts",
-                "value": ui.fmt_num(inventory["n_parts"], 0),
-                "helper": f"{inventory['n_recommendations']} recommendations (synthetic)",
-            }
-        )
-    if cards:
-        ui.kpi_row(cards)
+    if summary_facts:
+        ui.kpi_row(summary_facts)
     else:
-        ui.missing_artifact("model cards and analytical reports", "reports/")
+        ui.AeroEmptyState("No saved executive summary metrics are available.")
 
-    # ---- Financial headline ----------------------------------------------
+    ui.section("Executive analytics")
+    engine_errors_df: pd.DataFrame | None = None
+    performance_col, anomaly_col = st.columns([1.15, 1], gap="medium")
+    with performance_col:
+        if rul["available"] and rul["per_engine_mae"]:
+            errors = rul["per_engine_mae"]
+            engine_errors_df = pd.DataFrame(
+                {
+                    "Engine": list(errors.keys()),
+                    "MAE (cycles)": [round(float(value), 3) for value in errors.values()],
+                }
+            )
+            minimum = float(engine_errors_df["MAE (cycles)"].min())
+            maximum = float(engine_errors_df["MAE (cycles)"].max())
+            if minimum < maximum:
+                error_range = st.slider(
+                    "Per-engine MAE range (cycles)",
+                    min_value=minimum,
+                    max_value=maximum,
+                    value=(minimum, maximum),
+                    key="executive_rul_error_range",
+                )
+                visible_errors = engine_errors_df[
+                    engine_errors_df["MAE (cycles)"].between(*error_range)
+                ]
+            else:
+                visible_errors = engine_errors_df
+            ui.AeroChartPanel(
+                title="Held-out RUL error distribution",
+                description=(
+                    "Filter saved per-engine mean absolute error; lower is better."
+                ),
+                render_fn=lambda data: charts.render(
+                    charts.histogram_chart(
+                        "Per-engine RUL test error",
+                        data["MAE (cycles)"].tolist(),
+                        x_title="Per-engine MAE (cycles)",
+                        y_title="Engine count",
+                        bins=16,
+                        height=320,
+                    )
+                ),
+                df=visible_errors,
+                caption=(
+                    f"{len(visible_errors)} of {len(engine_errors_df)} held-out engines · "
+                    f"{ui.fmt_model_name(rul['best_model'])}. "
+                    "Prediction error, not live engine health."
+                ),
+                show_table=False,
+            )
+        else:
+            ui.AeroEmptyState("Per-engine RUL errors are not present in the saved model card.")
+    with anomaly_col:
+        score_dist = anomaly.get("score_dist", {}) or {}
+        splits = [split for split in ("train", "val", "test") if score_dist.get(split)]
+        labels = [split.title() for split in splits]
+        selected_dist = [score_dist[split] for split in splits]
+        empty_message = "Saved anomaly score distributions are unavailable."
+        if selected_dist:
+            selected_splits = st.multiselect(
+                "Anomaly score splits",
+                options=labels,
+                default=labels,
+                key="executive_anomaly_splits",
+            )
+            selected_indexes = [labels.index(split) for split in selected_splits]
+            if not selected_indexes:
+                empty_message = "Select at least one split to compare anomaly scores."
+                selected_dist = []
+        if selected_dist:
+            selected_dist = [selected_dist[index] for index in selected_indexes]
+            labels = [labels[index] for index in selected_indexes]
+            medians = [
+                float((item.get("percentiles") or {}).get("50%", item.get("mean", 0.0)))
+                for item in selected_dist
+            ]
+            q1 = [
+                float((item.get("percentiles") or {}).get("25%", item.get("mean", 0.0)))
+                for item in selected_dist
+            ]
+            q3 = [
+                float((item.get("percentiles") or {}).get("75%", item.get("mean", 0.0)))
+                for item in selected_dist
+            ]
+            ui.AeroChartPanel(
+                title="Anomaly score by split",
+                description="Saved score medians with their interquartile ranges.",
+                render_fn=lambda: charts.render(
+                    charts.quantile_range_chart(
+                        "Anomaly score by split",
+                        labels,
+                        medians,
+                        q1,
+                        q3,
+                        y_title="Decision score",
+                        height=320,
+                    )
+                ),
+                caption="Anomaly scores are review candidates, not confirmed faults.",
+                show_table=False,
+            )
+        else:
+            ui.AeroEmptyState(empty_message)
+
+    ui.section("Operational intelligence · synthetic estimates")
+    operations = st.columns(2)
+    if inventory["available"]:
+        with operations[0]:
+            st.metric(
+                "Inventory value",
+                ui.fmt_money(inventory["total_value"]),
+                f"{inventory['n_parts']} synthetic parts",
+            )
     if financial["available"]:
-        ui.section("Financial Headline (Synthetic)")
-        fin_cards = [
-            {
-                "label": "Annual Maintenance Cost",
-                "value": ui.fmt_money(financial["total_cost"]),
-                "helper": "Synthetic MRO cost model",
-            },
-            {
-                "label": "Cost per Flight Hour",
-                "value": ui.fmt_num(financial["cost_per_flight_hour"]),
-                "helper": "USD per flight hour",
-            },
-            {
-                "label": "Predictive Maint. Avoidance",
-                "value": ui.fmt_money(financial["avoidance"]),
-                "helper": "USD / year (20% downtime reduction)",
-            },
-            {
-                "label": "Best Scenario",
-                "value": ui.fmt_money(financial["best_savings"]),
-                "helper": f"{financial['best_scenario']} savings",
-            },
-        ]
-        ui.kpi_row(fin_cards)
+        with operations[1]:
+            st.metric(
+                "Annual maintenance cost",
+                ui.fmt_money(financial["total_cost"]),
+                "Synthetic planning estimate",
+            )
 
-    # ---- Artefact health --------------------------------------------------
-    ui.section("Saved Model Artefacts")
-    status = dl.model_artifact_status()
-    rows = [
-        {
-            "Artefact": name,
-            "Present": "Yes" if info["exists"] else "No",
-            "Size (KB)": info["size_kb"],
-        }
-        for name, info in status.items()
-    ]
-    ui.data_table(rows)
-    if rows:
-        import pandas as pd
-
-        df = pd.DataFrame(rows)
-        ui.csv_export_button(df, "artefact_health.csv")
-        ui.export_section(
-            {"artefact_health": df},
-            "executive_artefact_health",
-            source_lineage="NASA FD001 + synthetic MRO business data",
-            synthetic=True,
-            label="Export artefact health (CSV + HTML)",
+    with st.expander("Supporting evidence & provenance", expanded=False):
+        st.caption(
+            "NASA C-MAPSS FD001 is simulated benchmark data. MRO, inventory, and "
+            "financial figures are synthetic (seed=42). This application shows saved "
+            "analytics, not live telemetry; anomaly candidates are not confirmed faults."
         )
-
-    # ---- Section index ----------------------------------------------------
-    ui.section("Dashboard Sections")
-    st.markdown(
-        "1. **Data Quality & EDA** - NASA FD001 profiling and sensor analysis\n"
-        "2. **RUL Prediction** - GradientBoosting remaining-useful-life model\n"
-        "3. **Anomaly Detection** - IsolationForest anomaly scoring\n"
-        "4. **Maintenance Forecasting** - seasonal-naive demand baselines\n"
-        "5. **Inventory Analytics** - reorder points, safety stock, stockout risk\n"
-        "6. **Financial Analytics** - cost breakdown, KPIs and scenarios"
-    )
+        if rul["available"] and engine_errors_df is not None:
+            with st.expander("Per-engine RUL test errors"):
+                ui.data_table(
+                    [
+                        {"Engine": str(engine), "MAE (cycles)": float(value)}
+                        for engine, value in rul["per_engine_mae"].items()
+                    ],
+                    max_rows=100,
+                )
+                ui.csv_export_button(
+                    engine_errors_df,
+                    "executive_per_engine_rul_errors.csv",
+                )
+        if anomaly["available"] and anomaly["score_dist"]:
+            score_rows = [
+                {
+                    "Split": split,
+                    "Mean score": values.get("mean"),
+                    "Median score": (values.get("percentiles") or {}).get("50%"),
+                    "Observations": values.get("n"),
+                }
+                for split, values in anomaly["score_dist"].items()
+            ]
+            ui.section("Anomaly score summary")
+            ui.data_table(score_rows)
+        if inventory["available"] and inventory["by_family"]:
+            ui.section("Inventory value by family")
+            ui.data_table(inventory["by_family"])
+        if financial["available"] and financial["breakdown"]:
+            ui.section("Annual cost breakdown")
+            ui.data_table(
+                [
+                    {"Category": key.replace("_cost", "").replace("_", " ").title(),
+                     "Cost (USD)": value}
+                    for key, value in financial["breakdown"].items()
+                ]
+            )
+        if forecast["available"]:
+            ui.section("Forecast backtest context")
+            st.caption(
+                "Saved forecast results contain baseline scores, not future point "
+                "predictions. No future forecast curve is displayed."
+            )
+        freshness_items = [
+            (dl.REPORTS_DIR / "model_card_baseline_v2.json", "RUL model card"),
+            (dl.REPORTS_DIR / "anomaly_model_card.json", "Anomaly card"),
+            (dl.REPORTS_DIR / "forecasting" / "forecast_results.json", "Forecast"),
+            (dl.REPORTS_DIR / "inventory" / "inventory_analysis.json", "Inventory"),
+            (dl.REPORTS_DIR / "financial" / "financial_analysis.json", "Financial"),
+        ]
+        ui.AeroMetadataGrid(
+            [
+                {"label": label, "value": dl.artefact_freshness(path) or "Unknown",
+                 "detail": "Saved report modification time · UTC"}
+                for path, label in freshness_items
+            ],
+            columns=3,
+        )
+        registry_status = dl.model_artifact_status()
+        present_count = sum(1 for info in registry_status.values() if info.get("exists"))
+        ui.AeroStatusBadge(
+            f"Saved model artefacts: {present_count}/{len(registry_status)} present",
+            "ok" if present_count == len(registry_status) else "warn",
+        )
+        ui.limitations_box(
+            [
+                "FD001 values come from NASA C-MAPSS simulated degradation data.",
+                "MRO demand, inventory, and financial values are synthetic.",
+                "Predicted RUL is an analytics estimate, not an airworthiness determination.",
+            ]
+        )

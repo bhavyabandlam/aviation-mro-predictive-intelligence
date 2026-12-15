@@ -80,6 +80,7 @@ def artefact_freshness(path: Path | str | None) -> str | None:
 # ---------------------------------------------------------------------------
 # Generic helpers
 # ---------------------------------------------------------------------------
+@ttl_cache(ttl_seconds=60, max_size=32)
 def load_json(path: Path) -> dict[str, Any] | None:
     """Load a JSON file, returning ``None`` if missing or unparsable."""
     try:
@@ -99,6 +100,16 @@ def load_parquet(path: Path) -> pd.DataFrame | None:
         return pd.read_parquet(path)
     except (OSError, ValueError):
         return None
+
+
+@ttl_cache(ttl_seconds=300, max_size=2)
+def load_fd001_split(split: str) -> pd.DataFrame:
+    """Load a cached raw FD001 split for observational dashboard exploration."""
+    if split not in {"train", "test"}:
+        raise ValueError(f"Unsupported FD001 split: {split}")
+    from aviation_mro.analytics.eda import load_raw_data
+
+    return load_raw_data(split)
 
 
 def artifact_exists(path: Path) -> bool:

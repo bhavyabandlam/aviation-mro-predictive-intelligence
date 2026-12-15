@@ -10,6 +10,7 @@ from typing import Any
 
 import streamlit as st
 
+from dashboard import charts
 from dashboard import components as ui
 from dashboard import data_loader as dl
 
@@ -44,33 +45,42 @@ def _render_cost_breakdown(fin: dict[str, Any]) -> None:
             "% of Total": 100.0,
         }
     )
-    ui.data_table(rows)
     if rows:
         import pandas as pd
 
         df = pd.DataFrame(rows)
-        ui.csv_export_button(df, "cost_breakdown.csv")
-        ui.export_section(
-            {"cost_breakdown": df},
-            "financial_cost_breakdown",
-            source_lineage="Synthetic MRO financial data (seed=42)",
-            synthetic=True,
-            label="Export cost breakdown (CSV + HTML)",
+        ui.AeroChartPanel(
+            title="Annual maintenance cost composition",
+            description="Saved annual estimate by maintenance cost category.",
+            render_fn=lambda _df: charts.render(
+                charts.bar_chart(
+                    "Annual maintenance cost by category",
+                    [labels[key] for key in labels],
+                    [float(cb.get(key, 0.0)) for key in labels],
+                    x_title="Cost (USD)",
+                    y_title="Category",
+                    horizontal=True,
+                    color=charts.CYAN,
+                    height=320,
+                )
+            ),
+            df=df.iloc[:-1].copy(),
+            caption="All values are synthetic estimates, not realized airline spend.",
+            show_table=False,
         )
-    # Bar chart of cost by category (excluding total).
-    try:
-        import pandas as pd
-
-        df = pd.DataFrame(
-            {
-                "Category": [labels[k] for k in labels],
-                "Cost": [cb.get(k, 0.0) for k in labels],
-            }
-        )
-        st.caption("Bar chart: maintenance cost category on the x-axis, cost in USD on the y-axis.")
-        st.bar_chart(df.set_index("Category"))
-    except Exception:
-        pass
+        with st.expander("Cost breakdown table & exports", expanded=False):
+            ui.data_table(rows)
+            ui.csv_export_button(df, "cost_breakdown.csv")
+            ui.export_section(
+                {"cost_breakdown": df},
+                "financial_cost_breakdown",
+                source_lineage="Synthetic MRO financial data (seed=42)",
+                synthetic=True,
+                label="Export cost breakdown (CSV + HTML)",
+            )
+    st.caption(
+        "Bar chart: maintenance cost category on the y-axis, cost in USD on the x-axis."
+    )
 
 
 def _render_kpis(fin: dict[str, Any]) -> None:
@@ -91,7 +101,11 @@ def _render_kpis(fin: dict[str, Any]) -> None:
             }
         )
     if rows:
-        ui.data_table(rows)
+        ui.data_table([{key: row[key] for key in ("KPI", "Value", "Unit")} for row in rows])
+        with st.expander("KPI calculation formulas", expanded=False):
+            for row in rows:
+                st.markdown(f"**{row['KPI']}**")
+                st.caption(str(row["Formula"]))
     else:
         st.info("No KPIs recorded.")
     if rows:
@@ -120,51 +134,84 @@ def _render_scenarios(fin: dict[str, Any]) -> None:
             "Scenario": s.get("scenario_name", name),
             "Total Annual Cost": ui.fmt_money(s.get("total_annual_cost", 0.0)),
             "vs Baseline": ui.fmt_money(s.get("cost_vs_baseline", 0.0)),
-            "Change %": round(s.get("pct_change_vs_baseline", 0.0), 2),
+            "Change %": f"{ui.fmt_num(s.get('pct_change_vs_baseline', 0.0), 2)}%",
         }
         for name, s in scenarios.items()
         if isinstance(s, dict)
     ]
-    ui.data_table(rows)
     if rows:
         import pandas as pd
 
         df = pd.DataFrame(rows)
-        ui.csv_export_button(df, "scenario_analysis.csv")
-        ui.export_section(
-            {"scenario_analysis": df},
-            "financial_scenario_analysis",
-            source_lineage="Synthetic MRO financial data (seed=42)",
-            synthetic=True,
-            label="Export scenario analysis (CSV + HTML)",
+        metric_options = {
+            "Total annual cost": ("total_annual_cost", "Annual cost (USD)"),
+            "Change vs baseline (USD)": ("cost_vs_baseline", "Cost change (USD)"),
+            "Change vs baseline (%)": ("pct_change_vs_baseline", "Cost change (%)"),
+        }
+        selected_metric = st.selectbox(
+            "Compare scenarios by",
+            list(metric_options),
+            key="financial_scenario_metric",
         )
-    try:
-        import pandas as pd
-
-        df = pd.DataFrame(
-            {
-                "Scenario": [s.get("scenario_name", name) for name, s in scenarios.items()],
-                "Total Annual Cost": [s.get("total_annual_cost", 0.0) for s in scenarios.values()],
-            }
-        )
-        ui.csv_export_button(df, "scenario_analysis.csv")
-        st.caption("Bar chart: scenario on the x-axis, total annual cost in USD on the y-axis.")
-        st.bar_chart(df.set_index("Scenario"))
-    except Exception:
-        pass
-    ui.kpi_row(
-        [
-            {
-                "label": "Best Scenario",
-                "value": scen.get("best_scenario", "n/a"),
-                "helper": f"Savings {ui.fmt_money(scen.get('best_savings', 0.0))}",
-            },
-            {
-                "label": "Worst Scenario",
-                "value": scen.get("worst_scenario", "n/a"),
-                "helper": f"Increase {ui.fmt_money(scen.get('worst_increase', 0.0))}",
-            },
+        metric_key, axis_title = metric_options[selected_metric]
+        scenario_names = [
+            str(s.get("scenario_name", name))
+            for name, s in scenarios.items()
+            if isinstance(s, dict)
         ]
+        scenario_values = [
+            float(s.get(metric_key, 0.0))
+            for s in scenarios.values()
+            if isinstance(s, dict)
+        ]
+        ui.AeroChartPanel(
+            title=f"{selected_metric} by scenario",
+            description="Compare the saved scenario outputs using a selected metric.",
+            render_fn=lambda _df: charts.render(
+                charts.bar_chart(
+                    f"{selected_metric} by scenario",
+                    scenario_names,
+                    scenario_values,
+                    x_title=axis_title,
+                    y_title="Scenario",
+                    horizontal=True,
+                    color=charts.VIOLET,
+                    height=300,
+                )
+            ),
+            df=df,
+            caption="Scenario values are estimates based on synthetic assumptions.",
+            show_table=False,
+        )
+        details = {
+            f"{s.get('scenario_name', name)} · {name}": s
+            for name, s in scenarios.items()
+            if isinstance(s, dict)
+        }
+        selected_scenario = st.selectbox(
+            "Inspect saved scenario",
+            list(details),
+            key="financial_scenario_detail",
+        )
+        detail = details[selected_scenario]
+        st.caption(str(detail.get("description", "No scenario description saved.")))
+        assumptions = detail.get("key_assumptions", []) or []
+        if assumptions:
+            with st.expander(f"{selected_scenario} assumptions", expanded=False):
+                for assumption in assumptions:
+                    st.markdown(f"- {assumption}")
+        with st.expander("Scenario comparison table & exports", expanded=False):
+            ui.data_table(rows)
+            ui.csv_export_button(df, "scenario_analysis.csv")
+            ui.export_section(
+                {"scenario_analysis": df},
+                "financial_scenario_analysis",
+                source_lineage="Synthetic MRO financial data (seed=42)",
+                synthetic=True,
+                label="Export scenario analysis (CSV + HTML)",
+            )
+    st.caption(
+        "Bar chart: scenario on the y-axis, total annual cost in USD on the x-axis."
     )
 
 
@@ -391,43 +438,117 @@ def _render_sensitivity(fin: dict[str, Any]) -> None:
 
 def render() -> None:
     """Render the Financial Analytics page."""
-    st.set_page_config(page_title="Financial Scenarios", page_icon="💰", layout="wide")
-    ui.page_header(
-        "Financial Scenarios",
-        "Cost breakdown, KPIs and scenario analysis for synthetic MRO operations",
-        "synthetic_fin",
+    ui.AeroCommandHeader(
+        title="Financial Scenarios",
+        subtitle="Cost breakdown, KPIs and scenario analysis for synthetic MRO operations",
+        source_kinds=["synthetic_fin"],
+        status="Dataset status: Synthetic financial (seed=42)",
     )
-    ui.freshness_badge(
-        dl.REPORTS_DIR / "financial" / "financial_analysis.json",
-        "Financial analysis freshness",
-    )
-    st.divider()
-
     fin = dl.load_financial_analysis()
     if fin is None:
         ui.missing_artifact("financial analysis", "reports/financial/financial_analysis.json")
         return
 
-    _render_cost_breakdown(fin)
-    _render_kpis(fin)
-    _render_scenarios(fin)
-    _render_labor(fin)
-    _render_parts(fin)
-    _render_downtime(fin)
-    _render_planned_unplanned(fin)
-    _render_cost_per_unit(fin)
-    _render_sensitivity(fin)
+    kpis = fin.get("financial_kpis", {}) or {}
+    breakdown = kpis.get("cost_breakdown", {}) or {}
+    scenario_analysis = fin.get("scenario_analysis", {}) or {}
+    largest_category = max(
+        (
+            (key, float(value))
+            for key, value in breakdown.items()
+            if key != "total_maintenance_cost" and isinstance(value, (int, float))
+        ),
+        key=lambda item: item[1],
+        default=("n/a", 0.0),
+    )
+    best_scenario = str(scenario_analysis.get("best_scenario", "—"))
+    ui.kpi_row(
+        [
+            {
+                "label": "Annual maintenance cost",
+                "value": ui.fmt_money(breakdown.get("total_maintenance_cost", 0.0)),
+                "helper": "Synthetic estimate",
+            },
+            {
+                "label": "Largest cost category",
+                "value": largest_category[0].replace("_cost", "").replace("_", " ").title(),
+                "helper": ui.fmt_money(largest_category[1]),
+            },
+            {
+                "label": "Best modeled scenario",
+                "value": best_scenario.replace("_", " ").title(),
+                "helper": (
+                    f"{ui.fmt_money(scenario_analysis.get('best_savings', 0.0))} "
+                    "below baseline · estimate"
+                ),
+            },
+        ]
+    )
+    st.caption(
+        "All scenario outputs are estimates from synthetic MRO data, not realized savings. "
+        "The strongest scenario excludes implementation costs."
+    )
 
-    with st.expander("Financial assumptions & limitations", expanded=False):
-        st.markdown(
-            "- All data is SYNTHETIC (source: synthetic_financial_v1), not real airline records.\n"
-            "- Holding cost rate fixed at 20%/yr; stockout multiplier 10x unit cost.\n"
-            "- No inflation, FX, regional labour differentials, or supplier contracts.\n"
-            "- Predictive maintenance assumes 20% downtime reduction, no implementation cost.\n"
-            "- Planned/unplanned split (synthetic assumption): ENGINE 70% planned,\n"
-            "  AVIONICS 40% planned, AIRFRAME 50% planned; default 60% planned.\n"
-            "- Cost per engine assumes 2 engines per aircraft for all fleet types.\n"
-            "- Sensitivity analysis uses one-at-a-time variation (-30% to +30%)\n"
-            "  with linear impact.\n"
-            "- All scenario and sensitivity outputs are ESTIMATES — not realised savings."
+    tab_names = [
+        "Scenario comparison",
+        "Cost breakdown",
+        "Operations detail",
+        "KPIs & assumptions",
+    ]
+    has_sensitivity = bool(fin.get("sensitivity_analysis"))
+    if has_sensitivity:
+        tab_names.append("Sensitivity")
+    scenario_tab, cost_tab, operations_tab, assumptions_tab, *sensitivity_tabs = st.tabs(
+        tab_names
+    )
+    with scenario_tab:
+        _render_scenarios(fin)
+    with cost_tab:
+        _render_cost_breakdown(fin)
+    with operations_tab:
+        _render_labor(fin)
+        _render_parts(fin)
+        _render_downtime(fin)
+        if fin.get("planned_unplanned"):
+            _render_planned_unplanned(fin)
+        if fin.get("cost_per_unit"):
+            _render_cost_per_unit(fin)
+    with assumptions_tab:
+        _render_kpis(fin)
+        metadata = fin.get("metadata", {}) or {}
+        ui.AeroMetadataGrid(
+            [
+                {"label": "Data source", "value": metadata.get("source", "—"),
+                 "detail": "Synthetic financial data"},
+                {"label": "Random seed", "value": metadata.get("random_seed", "—"),
+                 "detail": "Reproducibility metadata"},
+                {"label": "Fingerprint", "value": metadata.get("data_fingerprint", "—"),
+                 "detail": "Saved dataset fingerprint"},
+                {"label": "Report freshness", "value": dl.artefact_freshness(
+                    dl.REPORTS_DIR / "financial" / "financial_analysis.json"
+                ) or "Unknown", "detail": "Saved report modification time · UTC"},
+            ],
+            columns=4,
         )
+        with st.expander("Financial assumptions & limitations", expanded=False):
+            st.markdown(
+                "- All data is SYNTHETIC (source: synthetic_financial_v1), "
+                "not real airline records.\n"
+                "- Holding cost rate fixed at 20%/yr; stockout multiplier 10x unit cost.\n"
+                "- No inflation, FX, regional labour differentials, or supplier contracts.\n"
+                "- Predictive maintenance assumes 20% downtime reduction, no implementation cost.\n"
+                "- Planned/unplanned split (synthetic assumption): ENGINE 70% planned,\n"
+                "  AVIONICS 40% planned, AIRFRAME 50% planned; default 60% planned.\n"
+                "- Cost per engine assumes 2 engines per aircraft for all fleet types.\n"
+                "- Sensitivity analysis uses one-at-a-time variation (-30% to +30%)\n"
+                "  with linear impact.\n"
+                "- All scenario and sensitivity outputs are ESTIMATES — not realised savings."
+            )
+        if not has_sensitivity:
+            st.info(
+                "This saved financial report does not include a sensitivity_analysis "
+                "section; no sensitivity results are inferred."
+            )
+    if sensitivity_tabs:
+        with sensitivity_tabs[0]:
+            _render_sensitivity(fin)

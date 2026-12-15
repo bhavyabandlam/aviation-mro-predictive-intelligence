@@ -14,4 +14,4 @@ in the training data and DO NOT establish causation.
 
 from __future__ import annotations
 
-__all__ = ["rul_explainer"]
+__all__ = ["rul_explainer", "fd002_rul_explainer"]

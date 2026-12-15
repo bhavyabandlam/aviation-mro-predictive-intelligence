@@ -95,11 +95,25 @@ class TestDashboardNavigation:
         source = inspect.getsource(app_module)
         assert "st.navigation" in source
 
-    def test_sidebar_position(self) -> None:
-        """Navigation is positioned in the sidebar."""
+    def test_sidebar_navigation_uses_full_custom_page_links(self) -> None:
+        """Page links are rendered after branding so full labels can wrap."""
         import inspect
 
         import dashboard.app as app_module
 
         source = inspect.getsource(app_module)
-        assert 'position="sidebar"' in source
+        assert 'position="hidden"' in source
+        assert "st.page_link(page, width=\"stretch\")" in source
+        assert "AeroSidebar()" in source
+        assert source.count("    AeroSidebar()") == 1
+
+    def test_sidebar_uses_material_icons_and_command_modules_group(self) -> None:
+        """Navigation uses professional icons and a clear module heading."""
+        import inspect
+
+        import dashboard.app as app_module
+
+        source = inspect.getsource(app_module)
+        assert "Command Modules" in source
+        assert source.count(":material/") == 9
+        assert "icon=\"🏠\"" not in source

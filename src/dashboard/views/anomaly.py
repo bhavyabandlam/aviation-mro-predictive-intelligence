@@ -10,49 +10,50 @@ from typing import Any
 
 import streamlit as st
 
+from dashboard import charts
 from dashboard import components as ui
 from dashboard import data_loader as dl
 
 
 def _render_threshold(card: dict[str, Any]) -> None:
-    ui.section("Detection Threshold")
     test = card.get("test_flagged_summary", {}) or {}
-    val = card.get("val_flagged_summary", {}) or {}
     ui.kpi_row(
         [
             {
                 "label": "Threshold (score)",
                 "value": ui.fmt_num(card.get("default_threshold", 0.0), 4),
-                "helper": "decision_function cutoff",
+                "helper": "Saved decision cutoff",
             },
             {
-                "label": "Train Contamination (fraction)",
-                "value": ui.fmt_num(card.get("default_contamination", 0.0), 4),
-                "helper": "target anomaly fraction",
-            },
-            {
-                "label": "Val Anomaly Rate (%)",
-                "value": ui.fmt_pct((val.get("anomaly_rate") or 0) * 100, 2),
-                "helper": f"{val.get('n_flagged')} flagged",
+                "label": "Test candidates",
+                "value": f"{test.get('n_flagged', 0):,} / {test.get('n_total', 0):,}",
+                "helper": "Observations above the saved cutoff",
             },
             {
                 "label": "Test Anomaly Rate (%)",
                 "value": ui.fmt_pct((test.get("anomaly_rate") or 0) * 100, 2),
-                "helper": f"{test.get('n_flagged')} flagged",
+                "helper": "Unsupervised review candidates",
             },
         ]
     )
 
 
 def _render_score_dist(card: dict[str, Any]) -> None:
-    ui.section("Score Distributions")
     dist = card.get("score_distributions", {}) or {}
     rows = []
+    labels: list[str] = []
+    q1: list[float] = []
+    medians: list[float] = []
+    q3: list[float] = []
     for split in ("train", "val", "test"):
         d = dist.get(split, {}) or {}
         if not d:
             continue
         pct = d.get("percentiles", {}) or {}
+        labels.append(split.title())
+        q1.append(float(pct.get("25%", 0.0)))
+        medians.append(float(pct.get("50%", 0.0)))
+        q3.append(float(pct.get("75%", 0.0)))
         rows.append(
             {
                 "Split": split,
@@ -60,18 +61,54 @@ def _render_score_dist(card: dict[str, Any]) -> None:
                 "Std": round(d.get("std", 0.0), 4),
                 "Min": round(d.get("min", 0.0), 4),
                 "p1": round(pct.get("1%", 0.0), 4),
+                "p25": round(pct.get("25%", 0.0), 4),
                 "p50": round(pct.get("50%", 0.0), 4),
+                "p75": round(pct.get("75%", 0.0), 4),
+                "p99": round(pct.get("99%", 0.0), 4),
                 "Max": round(d.get("max", 0.0), 4),
             }
         )
     if rows:
-        ui.data_table(rows)
+        selected_splits = st.multiselect(
+            "Compare data splits",
+            options=labels,
+            default=labels,
+            key="anomaly_score_splits",
+        )
+        visible_indices = [labels.index(split) for split in selected_splits]
+        if not visible_indices:
+            st.info("Select at least one split to compare anomaly scores.")
+            return
+        threshold = card.get("default_threshold")
+        ui.AeroChartPanel(
+            title="Anomaly score distribution by split",
+            description="Saved median anomaly score with the 25th–75th percentile range.",
+            render_fn=lambda: charts.render(
+                charts.quantile_range_chart(
+                    "Anomaly score distribution by split",
+                    [labels[index] for index in visible_indices],
+                    [medians[index] for index in visible_indices],
+                    [q1[index] for index in visible_indices],
+                    [q3[index] for index in visible_indices],
+                    y_title="Anomaly decision score",
+                    height=340,
+                    threshold=float(threshold) if threshold is not None else None,
+                )
+            ),
+            caption=(
+                "Bars show the saved median and whiskers the interquartile range. "
+                "The dashed line is the saved decision threshold. Scores are not "
+                "confirmed fault labels."
+            ),
+            show_table=False,
+        )
+        with st.expander("Full score distribution statistics", expanded=False):
+            ui.data_table(rows)
     else:
         st.info("No score distributions recorded.")
 
 
 def _render_per_engine(card: dict[str, Any]) -> None:
-    ui.section("Per-Engine Test Anomaly Rate")
     per_engine = (card.get("test_flagged_summary", {}) or {}).get("per_engine", {}) or {}
     if per_engine:
         import pandas as pd
@@ -83,18 +120,28 @@ def _render_per_engine(card: dict[str, Any]) -> None:
             }
         )
         df = df.sort_values("Anomaly Rate", ascending=False)
-        # Chart with text/table companion so chart info is perceivable without colour.
-        ui.chart_with_description(
-            lambda d, **kw: st.bar_chart(d.set_index("Engine"), height=360),
-            df,
-            description="Per-engine test anomaly rate (%) — bar chart",
-            caption="Each bar shows the percentage of flagged observations for one engine.",
+        ui.AeroChartPanel(
+            title="Test anomaly-rate distribution",
+            description="Distribution of per-engine test anomaly rates, expressed as a percentage.",
+            render_fn=lambda d: charts.render(
+                charts.histogram_chart(
+                    "Test anomaly-rate distribution",
+                    d["Anomaly Rate"].tolist(),
+                    x_title="Anomaly rate per engine (%)",
+                    y_title="Engine count",
+                    bins=20,
+                    color=charts.AMBER,
+                    height=340,
+                )
+            ),
+            df=df,
+            caption=(
+                f"Distribution covers {len(df)} test engines. "
+                "Highest-rate engines are listed below; "
+                "the complete values are available in the CSV export."
+            ),
+            show_table=False,
         )
-    top = sorted(per_engine.items(), key=lambda kv: kv[1], reverse=True)[:5]
-    st.write("**Highest-risk engines (test):**")
-    for eng, rate in top:
-        st.markdown(f"- Engine {eng}: {rate * 100:.2f}% anomalies")
-
     # CSV export for per-engine anomaly rates
     if per_engine:
         import pandas as pd
@@ -105,6 +152,12 @@ def _render_per_engine(card: dict[str, Any]) -> None:
                 "Anomaly Rate (%)": [round(v * 100, 3) for v in per_engine.values()],
             }
         )
+        with st.expander("Per-engine anomaly-rate evidence", expanded=False):
+            st.dataframe(
+                df.sort_values("Anomaly Rate (%)", ascending=False),
+                width="stretch",
+                hide_index=True,
+            )
         ui.csv_export_button(df, "per_engine_anomaly_rates.csv")
     else:
         st.info("No per-engine anomaly rates recorded.")
@@ -130,11 +183,32 @@ def _render_attributions(card: dict[str, Any]) -> None:
                 "Top Sensors": top_str,
             }
         )
-    ui.data_table(rows, max_rows=50)
+    units = sorted({str(row["Unit"]) for row in rows if row["Unit"] is not None})
+    selected_unit = st.selectbox(
+        "Filter sensor attributions by engine",
+        ["All engines", *units],
+        key="anomaly_attribution_unit",
+    )
+    visible_rows = (
+        rows
+        if selected_unit == "All engines"
+        else [row for row in rows if str(row["Unit"]) == selected_unit]
+    )
+    st.caption(
+        f"Showing {min(len(visible_rows), 10)} of {len(visible_rows)} matching records "
+        f"({len(rows)} saved total)."
+    )
+    ui.data_table(visible_rows[:10], max_rows=10)
     if rows:
         import pandas as pd
 
         df = pd.DataFrame(rows)
+        with st.expander("Complete sensor attribution evidence", expanded=False):
+            st.dataframe(
+                df,
+                width="stretch",
+                hide_index=True,
+            )
         ui.csv_export_button(df, "sensor_attributions.csv")
 
 
@@ -162,33 +236,61 @@ def _render_sweep(card: dict[str, Any]) -> None:
 
 def render() -> None:
     """Render the Anomaly Detection page."""
-    st.set_page_config(page_title="Anomaly Analysis", page_icon="🚨", layout="wide")
-    ui.page_header(
-        "Anomaly Analysis",
-        "Unsupervised IsolationForest scoring of engine sensor data",
-        "nasa",
+    ui.AeroCommandHeader(
+        title="Anomaly Analysis",
+        subtitle="Unsupervised IsolationForest scoring of engine sensor data",
+        source_kinds=["nasa"],
+        status="Dataset status: NASA C-MAPSS FD001 simulated",
     )
-    ui.freshness_badge(dl.REPORTS_DIR / "anomaly_model_card.json", "Anomaly model card freshness")
-    st.divider()
-
     card = dl.load_anomaly_model_card()
     if card is None:
         ui.missing_artifact("anomaly model card", "reports/anomaly_model_card.json")
         return
 
+    st.caption(
+        "Anomaly flags are unsupervised review candidates from simulated FD001 data; "
+        "they are not verified failures or maintenance findings."
+    )
     _render_threshold(card)
-    _render_score_dist(card)
-    _render_per_engine(card)
-    _render_sweep(card)
-    _render_attributions(card)
-
-    # Connect to the live artefact for confirmation.
-    ui.section("Saved Model Artefact")
-    detector = dl.load_anomaly_detector()
-    if detector is None:
-        st.warning("anomaly_model.pkl present but could not be loaded.")
-    else:
-        st.success(
-            f"Loaded IsolationForest with {len(detector.feature_names)} features "
-            f"and threshold {detector.threshold_:.4f}."
+    score_tab, flagged_tab, engine_tab, threshold_tab = st.tabs(
+        ["Score analysis", "Flagged observations", "Engine rates", "Threshold evidence"]
+    )
+    with score_tab:
+        _render_score_dist(card)
+    with flagged_tab:
+        _render_attributions(card)
+    with engine_tab:
+        _render_per_engine(card)
+    with threshold_tab:
+        ui.section("Threshold sensitivity")
+        val = card.get("val_flagged_summary", {}) or {}
+        ui.AeroMetadataGrid(
+            [
+                {"label": "Train Contamination (fraction)", "value": ui.fmt_num(
+                    card.get("default_contamination", 0.0), 4
+                ), "detail": "Saved training fraction"},
+                {"label": "Val Anomaly Rate (%)", "value": ui.fmt_pct(
+                    (val.get("anomaly_rate") or 0) * 100, 2
+                ), "detail": f"{val.get('n_flagged', 0)} flagged observations"},
+                {"label": "Model card freshness", "value": dl.artefact_freshness(
+                    dl.REPORTS_DIR / "anomaly_model_card.json"
+                ) or "Unknown", "detail": "Saved report modification time · UTC"},
+            ],
+            columns=3,
         )
+        _render_sweep(card)
+        ui.section("Saved model artifact")
+        detector = dl.load_anomaly_detector()
+        if detector is None:
+            st.warning("anomaly_model.pkl present but could not be loaded.")
+        else:
+            st.success(
+                f"Loaded IsolationForest with {len(detector.feature_names)} features "
+                f"and threshold {detector.threshold_:.4f}."
+            )
+    ui.AeroProvenanceFooter(
+        [
+            "Sources: NASA C-MAPSS FD001 (simulated) + Synthetic MRO (seed=42)",
+            "All business figures are synthetic and not real airline records.",
+        ]
+    )

@@ -162,14 +162,15 @@ class TestAccessibilityUnits:
         fin_src = inspect.getsource(fin_mod)
         assert "Cost (USD)" in fin_src
 
-        # Executive: cycles, %, USD
+        # Executive: concise summary preserves cycle, percent, and currency units.
         exec_src = inspect.getsource(exec_mod)
-        assert "R2" in exec_src
-        assert "%" in exec_src or "R2" in exec_src
+        assert "RUL test MAE" in exec_src
+        assert "fmt_pct" in exec_src
+        assert "fmt_money" in exec_src
 
         # Provenance: count/KB
         prov_src = inspect.getsource(prov_mod)
-        assert "Size (KB)" in prov_src
+        assert "KB" in prov_src
 
 
 class TestAccessibilityChartLabels:
@@ -195,20 +196,22 @@ class TestAccessibilityChartLabels:
         assert any("x-axis" in c and "y-axis" in c for c in calls)
 
     def test_rul_per_engine_chart_has_description(self) -> None:
-        """RUL per-engine error chart renders with description/table companion."""
+        """RUL error distribution retains a text description and full values."""
         import inspect
 
         src = inspect.getsource(__import__("dashboard.views.rul", fromlist=["render"]))
-        assert "Per-engine test MAE (cycles)" in src
-        assert "Each bar shows the mean absolute error" in src
+        assert "Test MAE distribution by engine" in src
+        assert "Per-engine MAE (cycles)" in src
+        assert "Per-engine test MAE values" in src
 
     def test_anomaly_per_engine_chart_has_description(self) -> None:
-        """Anomaly per-engine rate chart renders with description/table companion."""
+        """Anomaly-rate distribution retains a text description and CSV export."""
         import inspect
 
         src = inspect.getsource(__import__("dashboard.views.anomaly", fromlist=["render"]))
-        assert "Per-engine test anomaly rate (%)" in src
-        assert "Each bar shows the percentage of flagged observations" in src
+        assert "Test anomaly-rate distribution" in src
+        assert "Anomaly rate per engine (%)" in src
+        assert "per_engine_anomaly_rates.csv" in src
 
     def test_forecasting_demand_chart_has_description(self) -> None:
         """Forecasting demand line chart renders with description/table companion."""
@@ -219,18 +222,20 @@ class TestAccessibilityChartLabels:
         assert "Each point shows" in src
 
     def test_financial_cost_breakdown_chart_has_caption(self) -> None:
-        """Financial cost breakdown chart has a text caption."""
+        """Financial cost breakdown chart documents its horizontal axes."""
         import inspect
 
         src = inspect.getsource(__import__("dashboard.views.financial", fromlist=["render"]))
-        assert "Bar chart: maintenance cost category" in src
+        assert "Bar chart: maintenance cost category on the y-axis" in src
+        assert "cost in USD on the x-axis" in src
 
     def test_financial_scenarios_chart_has_caption(self) -> None:
-        """Financial scenarios chart has a text caption."""
+        """Financial scenarios chart documents its horizontal axes."""
         import inspect
 
         src = inspect.getsource(__import__("dashboard.views.financial", fromlist=["render"]))
-        assert "Bar chart: scenario on the x-axis" in src
+        assert "Bar chart: scenario on the y-axis" in src
+        assert "total annual cost in USD on the x-axis" in src
 
     def test_rul_comparison_chart_has_caption(self) -> None:
         """RUL model comparison chart has a text caption."""
@@ -238,6 +243,91 @@ class TestAccessibilityChartLabels:
 
         src = inspect.getsource(__import__("dashboard.views.rul", fromlist=["render"]))
         assert "Bar chart: model name on the x-axis" in src
+
+
+class TestSharedChartBuilders:
+    """Tests the shared Plotly chart data and interaction contract."""
+
+    def test_histogram_preserves_observations_and_axis_units(self) -> None:
+        from dashboard.charts import histogram_chart
+
+        values = [1.25, 2.5, 3.75, 4.0]
+        fig = histogram_chart(
+            "Test error distribution",
+            values,
+            x_title="MAE (cycles)",
+            y_title="Engine count",
+            bins=8,
+        )
+
+        assert list(fig.data[0].x) == values
+        assert fig.data[0].nbinsx == 8
+        assert fig.layout.xaxis.title.text == "MAE (cycles)"
+        assert fig.layout.yaxis.title.text == "Engine count"
+
+    def test_quantile_range_chart_uses_saved_quantiles(self) -> None:
+        from dashboard.charts import quantile_range_chart
+
+        fig = quantile_range_chart(
+            "Score summary",
+            ["Train"],
+            [0.5],
+            [0.0],
+            [1.0],
+            y_title="Decision score",
+        )
+
+        assert list(fig.data[0].y) == [0.5]
+        assert list(fig.data[0].error_y.array) == [0.5]
+        assert list(fig.data[0].error_y.arrayminus) == [0.5]
+        assert fig.layout.yaxis.title.text == "Decision score"
+
+    def test_quantile_chart_shows_saved_threshold(self) -> None:
+        from dashboard.charts import quantile_range_chart
+
+        fig = quantile_range_chart(
+            "Score summary",
+            ["Train", "Test"],
+            [0.2, 0.4],
+            [0.1, 0.3],
+            [0.3, 0.5],
+            y_title="Decision score",
+            threshold=0.35,
+        )
+
+        assert any(shape.y0 == 0.35 for shape in fig.layout.shapes)
+
+    def test_box_comparison_preserves_selected_observations(self) -> None:
+        from dashboard.charts import box_comparison_chart
+
+        fig = box_comparison_chart(
+            "Sensor distribution",
+            {"Train": [1.0, 2.0], "Test": [3.0, 4.0]},
+            x_title="Split",
+            y_title="Sensor",
+        )
+
+        assert len(fig.data) == 2
+        assert list(fig.data[0].y) == [1.0, 2.0]
+        assert list(fig.data[1].y) == [3.0, 4.0]
+
+    def test_plotly_modebar_is_available_on_hover(self, monkeypatch) -> None:
+        import plotly.graph_objects as go
+        import streamlit as st
+
+        from dashboard.charts import render
+
+        calls = []
+        monkeypatch.setattr(
+            st,
+            "plotly_chart",
+            lambda figure, **kwargs: calls.append((figure, kwargs)),
+        )
+
+        render(go.Figure())
+
+        assert calls[0][1]["config"]["displayModeBar"] == "hover"
+        assert calls[0][1]["config"]["responsive"] is True
 
 
 class TestAccessibilityMessages:
@@ -290,6 +380,43 @@ class TestAccessibilityMessages:
         msg = error_calls[0]
         assert "Could not load forecast results." in msg
         assert "Details: file not found" in msg
+
+
+class TestEdaPresentation:
+    """Keep the saved EDA findings present in the redesigned presentation."""
+
+    def test_sensor_categories_and_findings_remain_visible(self) -> None:
+        from html import escape
+
+        from streamlit.testing.v1 import AppTest
+
+        from dashboard import data_loader as dl
+
+        report = dl.load_eda_report()
+        assert report is not None
+        at = AppTest.from_string(
+            "from dashboard.views.eda import render\nrender()",
+            default_timeout=120,
+        )
+        at.run()
+        assert not at.exception, f"EDA view raised: {at.exception}"
+        rendered = "\n".join(str(element.value) for element in at.markdown)
+
+        for finding in report.get("confirmatory_findings", []) or []:
+            assert escape(finding) in rendered
+        for finding in report.get("exploratory_findings", []) or []:
+            if finding.startswith("Constant sensors (zero variance):"):
+                assert "Constant sensors have zero variance" in rendered
+            elif finding.startswith("Informative sensors showing degradation trends:"):
+                assert "Informative sensors show degradation trends" in rendered
+            elif finding.startswith("Near-constant sensors (std < 1e-10):"):
+                assert "No near-constant sensors were identified (std &lt; 1e-10)." in rendered
+            else:
+                assert escape(finding) in rendered
+        for key in ("informative_sensors", "constant_sensors", "near_constant_sensors"):
+            for sensor in report.get(key, []) or []:
+                assert sensor in rendered
+        assert "sensor_2, sensor_3" not in rendered
 
 
 class TestAccessibilitySourceBadges:

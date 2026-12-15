@@ -11,6 +11,7 @@ from typing import Any
 
 import streamlit as st
 
+from dashboard import charts
 from dashboard import components as ui
 from dashboard import data_loader as dl
 
@@ -37,7 +38,7 @@ def _render_overview(inv: dict[str, Any]) -> None:
             for w in validation["warnings"]:
                 st.markdown(f"- {w}")
     if patterns:
-        st.write("**Demand pattern distribution:**")
+        ui.section("Demand pattern profile")
         ui.data_table(patterns)
 
 
@@ -71,15 +72,16 @@ def _render_slow_moving(inv: dict[str, Any]) -> None:
             },
         ]
     )
-    if summary.get("non_moving_parts"):
-        ui.section("Non-Moving Parts")
-        ui.data_table(summary["non_moving_parts"][:20])
-    if summary.get("critical_slow_moving_parts"):
-        ui.section("Critical Slow-Moving Parts")
-        ui.data_table(summary["critical_slow_moving_parts"][:20])
-    if summary.get("by_family"):
-        st.write("**By Part Family:**")
-        ui.data_table(summary["by_family"])
+    with st.expander("Non-moving and critical slow-moving part records", expanded=False):
+        if summary.get("non_moving_parts"):
+            ui.section("Non-Moving Parts")
+            ui.data_table(summary["non_moving_parts"][:20])
+        if summary.get("critical_slow_moving_parts"):
+            ui.section("Critical Slow-Moving Parts")
+            ui.data_table(summary["critical_slow_moving_parts"][:20])
+        if summary.get("by_family"):
+            st.write("**By Part Family:**")
+            ui.data_table(summary["by_family"])
 
 
 def _render_valuation(inv: dict[str, Any]) -> None:
@@ -118,10 +120,10 @@ def _render_valuation(inv: dict[str, Any]) -> None:
         ]
     )
     if summary.get("by_family"):
-        st.write("**Valuation by Family:**")
+        ui.section("Valuation by family")
         ui.data_table(summary["by_family"])
     if summary.get("by_shop"):
-        st.write("**Valuation by Shop:**")
+        ui.section("Valuation by shop")
         ui.data_table(summary["by_shop"])
 
 
@@ -137,31 +139,110 @@ def _render_scenarios(inv: dict[str, Any]) -> None:
     scenarios = summary.get("scenarios", [])
     if scenarios:
         ui.data_table(scenarios)
-    col1, col2, col3 = st.columns(3)
-    with col1:
-        if summary.get("best_total_cost_scenario"):
-            b = summary["best_total_cost_scenario"]
-            st.metric(
-                "Best Total Cost",
-                b["scenario"],
-                f"${b['total_annual_cost']:,.0f}/yr",
+    scenario_cards = []
+    if summary.get("best_total_cost_scenario"):
+        best = summary["best_total_cost_scenario"]
+        scenario_cards.append(
+            {
+                "label": "Lowest total cost",
+                "value": best["scenario"],
+                "helper": f"${best['total_annual_cost']:,.0f} / year",
+            }
+        )
+    if summary.get("lowest_stockout_scenario"):
+        lowest_stockout = summary["lowest_stockout_scenario"]
+        scenario_cards.append(
+            {
+                "label": "Lowest stockout risk",
+                "value": lowest_stockout["scenario"],
+                "helper": f"{lowest_stockout['avg_stockout_probability']:.2%} average probability",
+            }
+        )
+    if summary.get("lowest_holding_cost_scenario"):
+        lowest_holding = summary["lowest_holding_cost_scenario"]
+        scenario_cards.append(
+            {
+                "label": "Lowest holding cost",
+                "value": lowest_holding["scenario"],
+                "helper": f"${lowest_holding['annual_holding_cost']:,.0f} / year",
+            }
+        )
+    ui.kpi_row(scenario_cards)
+
+
+def _render_value_and_risk_charts(inv: dict[str, Any]) -> None:
+    value_rows = (inv.get("valuation_summary", {}) or {}).get("by_family", []) or []
+    ui.section("Inventory value by part family")
+    if not value_rows:
+        ui.AeroEmptyState("Inventory value by family is not available.")
+        return
+    import pandas as pd
+
+    df = pd.DataFrame(value_rows)
+    families = df["part_family"].astype(str).tolist()
+    measures = {
+        "Inventory value": ("inventory_value", "Value (USD)", True),
+        "Annual demand cost": ("annual_demand_cost", "Annual demand cost (USD)", True),
+        "Average turnover": ("avg_turnover", "Average turns / year", False),
+        "Group turnover": ("group_turnover", "Group turns / year", False),
+    }
+    available_measures = {
+        label: details
+        for label, details in measures.items()
+        if details[0] in df.columns
+    }
+    if not available_measures:
+        ui.AeroEmptyState("No supported valuation or turnover measures are available.")
+        return
+    selected_families = st.multiselect(
+        "Explore part families",
+        options=families,
+        default=families,
+        key="inventory_value_families",
+    )
+    visible = df[df["part_family"].isin(selected_families)]
+    if visible.empty:
+        ui.AeroEmptyState("Select at least one family to display its saved inventory metrics.")
+        return
+    measure = st.selectbox(
+        "Compare by",
+        list(available_measures),
+        key="inventory_value_measure",
+    )
+    measure_key, axis_title, is_currency = available_measures[measure]
+    visible = visible.sort_values(measure_key, ascending=False)
+    ui.AeroChartPanel(
+        title=f"{measure} by part family",
+        description="Select a saved valuation or turnover measure for the selected families.",
+        render_fn=lambda data: charts.render(
+            charts.bar_chart(
+                f"{measure} by family",
+                data["part_family"].astype(str).tolist(),
+                [float(value) for value in data[measure_key].tolist()],
+                x_title=axis_title,
+                y_title="Part family",
+                horizontal=True,
+                color=charts.SKY,
+                height=320,
             )
-    with col2:
-        if summary.get("lowest_stockout_scenario"):
-            s = summary["lowest_stockout_scenario"]
-            st.metric(
-                "Lowest Stockout Risk",
-                s["scenario"],
-                f"{s['avg_stockout_probability']:.2%}",
-            )
-    with col3:
-        if summary.get("lowest_holding_cost_scenario"):
-            h = summary["lowest_holding_cost_scenario"]
-            st.metric(
-                "Lowest Holding Cost",
-                h["scenario"],
-                f"${h['annual_holding_cost']:,.0f}/yr",
-            )
+        ),
+        df=visible[["part_family", "n_parts", measure_key]],
+        caption=(
+            f"{measure} comes from the saved synthetic inventory valuation report."
+            + (" USD." if is_currency else " No turnover values are recomputed.")
+        ),
+        show_table=False,
+    )
+    with st.expander("Selected family values", expanded=False):
+        st.dataframe(
+            visible[["part_family", "n_parts", measure_key]],
+            width="stretch",
+            hide_index=True,
+        )
+    ui.csv_export_button(
+        visible[["part_family", "n_parts", measure_key]],
+        f"inventory_{measure_key}_by_family.csv",
+    )
 
 
 def _render_stockout(inv: dict[str, Any]) -> None:
@@ -174,11 +255,27 @@ def _render_stockout(inv: dict[str, Any]) -> None:
     for r in risk:
         cat = r.get("risk_category", "Unknown")
         categories[cat] = categories.get(cat, 0) + 1
-    ui.data_table([{"Category": k, "Parts": v} for k, v in categories.items()])
+    category_names = list(categories)
+    ui.AeroChartPanel(
+        title="Stockout risk profile",
+        description="Saved part counts by synthetic risk category.",
+        render_fn=lambda: charts.render(
+            charts.bar_chart(
+                "Stockout risk profile",
+                category_names,
+                [float(categories[name]) for name in category_names],
+                x_title="Parts",
+                y_title="Risk category",
+                color=charts.AMBER,
+                height=300,
+            )
+        ),
+        caption="Categories are estimated from synthetic inventory data.",
+        show_table=False,
+    )
     ranked = sorted(risk, key=lambda r: r.get("stockout_probability", 0.0), reverse=True)
-    ui.section("Highest Stockout-Probability Parts")
-    ui.data_table(
-        [
+    ui.section("Highest stockout-probability parts")
+    top_parts = [
             {
                 "Part": r.get("part_number"),
                 "Family": r.get("part_family"),
@@ -189,7 +286,22 @@ def _render_stockout(inv: dict[str, Any]) -> None:
             }
             for r in ranked[:15]
         ]
-    )
+    ui.data_table(top_parts)
+    with st.expander("All stockout-risk records", expanded=False):
+        ui.data_table(
+            [
+                {
+                    "Part": r.get("part_number"),
+                    "Family": r.get("part_family"),
+                    "Shop": r.get("shop_id"),
+                    "Stockout Prob.": round(r.get("stockout_probability", 0.0), 4),
+                    "Fill Rate": round(r.get("fill_rate", 0.0), 4),
+                    "Risk": r.get("risk_category"),
+                }
+                for r in ranked
+            ],
+            max_rows=200,
+        )
 
 
 def _render_reorder(inv: dict[str, Any]) -> None:
@@ -198,8 +310,7 @@ def _render_reorder(inv: dict[str, Any]) -> None:
     if not rop:
         st.info("No reorder point records.")
         return
-    ui.data_table(
-        [
+    table_rows = [
             {
                 "Part": r.get("part_number"),
                 "Family": r.get("part_family"),
@@ -209,10 +320,25 @@ def _render_reorder(inv: dict[str, Any]) -> None:
                 "ROP": round(r.get("reorder_point", 0.0), 1),
                 "Safety Stock": round(r.get("safety_stock", 0.0), 1),
             }
-            for r in rop[:200]
-        ],
-        max_rows=200,
-    )
+            for r in rop[:20]
+        ]
+    ui.data_table(table_rows)
+    with st.expander("Full reorder-point records", expanded=False):
+        ui.data_table(
+            [
+                {
+                    "Part": r.get("part_number"),
+                    "Family": r.get("part_family"),
+                    "Shop": r.get("shop_id"),
+                    "Lead Time (wk)": round(r.get("lead_time_weeks", 0.0), 2),
+                    "Service Level": r.get("service_level"),
+                    "ROP": round(r.get("reorder_point", 0.0), 1),
+                    "Safety Stock": round(r.get("safety_stock", 0.0), 1),
+                }
+                for r in rop[:200]
+            ],
+            max_rows=200,
+        )
     if rop:
         import pandas as pd
 
@@ -255,8 +381,7 @@ def _render_recommendations(inv: dict[str, Any]) -> None:
 
     filtered = [r for r in recs if _match(r)]
     st.write(f"Showing {len(filtered)} of {len(recs)} recommendations.")
-    ui.data_table(
-        [
+    recommendation_rows = [
             {
                 "Part": r.get("part_number"),
                 "Shop": r.get("shop_id"),
@@ -265,12 +390,40 @@ def _render_recommendations(inv: dict[str, Any]) -> None:
                 "Current": round(r.get("current_value", 0.0), 1),
                 "Recommended": round(r.get("recommended_value", 0.0), 1),
                 "Change %": round(r.get("change_pct", 0.0), 1),
-                "Rationale": (r.get("rationale", "") or "")[:80],
             }
-            for r in filtered[:200]
-        ],
-        max_rows=200,
-    )
+            for r in filtered[:15]
+        ]
+    ui.data_table(recommendation_rows, max_rows=15)
+    with st.expander("All matching recommendations", expanded=False):
+        ui.data_table(
+            [
+                {
+                    "Part": r.get("part_number"),
+                    "Shop": r.get("shop_id"),
+                    "Type": r.get("recommendation_type"),
+                    "Priority": r.get("priority"),
+                    "Current": round(r.get("current_value", 0.0), 1),
+                    "Recommended": round(r.get("recommended_value", 0.0), 1),
+                    "Change %": round(r.get("change_pct", 0.0), 1),
+                }
+                for r in filtered[:200]
+            ],
+            max_rows=200,
+        )
+    if filtered:
+        selected_key = st.selectbox(
+            "Inspect recommendation rationale",
+            options=list(range(len(filtered))),
+            format_func=lambda index: (
+                f"{filtered[index].get('part_number')} · "
+                f"{filtered[index].get('shop_id')} · "
+                f"{filtered[index].get('recommendation_type')}"
+            ),
+            key="inv_recommendation_detail",
+        )
+        rationale = filtered[selected_key].get("rationale")
+        if rationale:
+            st.info(str(rationale))
     if filtered:
         import pandas as pd
 
@@ -287,27 +440,56 @@ def _render_recommendations(inv: dict[str, Any]) -> None:
 
 def render() -> None:
     """Render the Inventory Analytics page."""
-    st.set_page_config(page_title="Inventory Intelligence", page_icon="📦", layout="wide")
-    ui.page_header(
-        "Inventory Intelligence",
-        "Reorder points, safety stock, stockout risk, slow-moving, valuation and scenarios",
-        "synthetic_mro",
+    ui.AeroCommandHeader(
+        title="Inventory Intelligence",
+        subtitle="Reorder points, safety stock, stockout risk, slow-moving, "
+        "valuation and scenarios",
+        source_kinds=["synthetic_mro"],
+        status="Dataset status: Synthetic MRO (seed=42)",
     )
-    ui.freshness_badge(
-        dl.REPORTS_DIR / "inventory" / "inventory_analysis.json",
-        "Inventory analysis freshness",
-    )
-    st.divider()
-
     inv = dl.load_inventory_analysis()
     if inv is None:
         ui.missing_artifact("inventory analysis", "reports/inventory/inventory_analysis.json")
         return
 
-    _render_overview(inv)
-    _render_slow_moving(inv)
-    _render_valuation(inv)
-    _render_scenarios(inv)
-    _render_stockout(inv)
-    _render_reorder(inv)
-    _render_recommendations(inv)
+    valuation = inv.get("valuation_summary", {}) or {}
+    metadata = inv.get("metadata", {}) or {}
+    ui.kpi_row(
+        [
+            {
+                "label": "Inventory value",
+                "value": ui.fmt_money(valuation.get("total_inventory_value", 0.0)),
+                "helper": "Synthetic current-stock estimate",
+            },
+            {
+                "label": "Parts in scope",
+                "value": ui.fmt_num(metadata.get("n_parts", 0), 0),
+                "helper": "Saved inventory analysis",
+            },
+            {
+                "label": "Stock-risk assessments",
+                "value": ui.fmt_num(len(inv.get("stockout_risk", []) or []), 0),
+                "helper": "Synthetic part-level estimates",
+            },
+        ]
+    )
+    composition_tab, stock_tab, slow_tab, evidence_tab = st.tabs(
+        ["Part-family value", "Stock & reorder", "Slow-moving inventory", "Evidence & assumptions"]
+    )
+    with composition_tab:
+        _render_value_and_risk_charts(inv)
+    with stock_tab:
+        _render_stockout(inv)
+        _render_reorder(inv)
+        _render_recommendations(inv)
+    with slow_tab:
+        _render_slow_moving(inv)
+    with evidence_tab:
+        _render_overview(inv)
+        _render_valuation(inv)
+        _render_scenarios(inv)
+        with st.expander("Inventory report freshness", expanded=False):
+            ui.freshness_badge(
+                dl.REPORTS_DIR / "inventory" / "inventory_analysis.json",
+                "Inventory analysis freshness",
+            )

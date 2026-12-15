@@ -7,73 +7,128 @@ the train/test distribution-shift analysis.
 
 from __future__ import annotations
 
+from html import escape
 from typing import Any
 
 import streamlit as st
 
+from dashboard import charts
 from dashboard import components as ui
 from dashboard import data_loader as dl
 
 
-def _render_quality(report: dict[str, Any]) -> None:
-    ui.section("Data Quality Summary")
+def _sensor_names(report: dict[str, Any]) -> list[str]:
+    """Collect every sensor name mentioned anywhere in the report."""
+    names: list[str] = []
+    for key in ("informative_sensors", "constant_sensors", "near_constant_sensors"):
+        for name in report.get(key, []) or []:
+            if isinstance(name, str) and name not in names:
+                names.append(name)
+    for section in ("shift_results", "trend_comparison", "correlation_results"):
+        for name in report.get(section, {}) or {}:
+            if name not in names:
+                names.append(name)
+    return names
+
+
+def _render_kpi_cards(report: dict[str, Any]) -> None:
+    """Show the compact dataset profile used to orient the analysis."""
     train = report.get("train_profile", {}) or {}
     test = report.get("test_profile", {}) or {}
-    tu = train.get("unit_stats", {}) or {}
-    te = test.get("unit_stats", {}) or {}
+    train_units = (train.get("unit_stats", {}) or {}).get("n_units", 0)
+    test_units = (test.get("unit_stats", {}) or {}).get("n_units", 0)
+    items = [
+        {
+            "label": "Train rows",
+            "value": ui.fmt_num((train.get("shape", [0, 0]) or [0, 0])[0], 0),
+            "helper": f"{train_units} engines",
+        },
+        {
+            "label": "Test rows",
+            "value": ui.fmt_num((test.get("shape", [0, 0]) or [0, 0])[0], 0),
+            "helper": f"{test_units} engines (truncated)",
+        },
+        {
+            "label": "Sensor quality",
+            "value": (
+                f"{len(report.get('informative_sensors', []) or [])} / "
+                f"{len(report.get('constant_sensors', []) or [])}"
+            ),
+            "helper": "Informative / constant channels",
+        },
+    ]
+    ui.kpi_row(items)
 
-    ui.kpi_row(
-        [
-            {
-                "label": "Train Rows",
-                "value": ui.fmt_num(train.get("shape", [0])[0], 0),
-                "helper": f"{tu.get('n_units')} engines",
-            },
-            {
-                "label": "Test Rows",
-                "value": ui.fmt_num(test.get("shape", [0])[0], 0),
-                "helper": f"{te.get('n_units')} engines (truncated)",
-            },
-            {
-                "label": "Informative Sensors",
-                "value": len(report.get("informative_sensors", []) or []),
-                "helper": "show degradation trends",
-            },
-            {
-                "label": "Constant Sensors",
-                "value": len(report.get("constant_sensors", []) or []),
-                "helper": "zero variance (excluded)",
-            },
-        ]
-    )
 
-    st.markdown("**Confirmatory findings**")
-    for item in report.get("confirmatory_findings", []) or []:
-        st.markdown(f"- {item}")
+def _render_quality(report: dict[str, Any]) -> None:
+    """Render the saved validation checks as a compact quality checklist."""
+    ui.section("Data Quality Summary")
+    findings: list[str] = []
+    for profile in (
+        report,
+        report.get("train_profile", {}) or {},
+        report.get("test_profile", {}) or {},
+    ):
+        for finding in profile.get("confirmatory_findings", []) or []:
+            if str(finding) not in findings:
+                findings.append(str(finding))
+    if findings:
+        columns = st.columns(2)
+        for index, finding in enumerate(findings):
+            with columns[index % len(columns)]:
+                ui.AeroQualityCheck(finding)
+    else:
+        st.info("No confirmatory quality findings are recorded in the EDA report.")
 
 
 def _render_sensors(report: dict[str, Any]) -> None:
     ui.section("Sensor Analysis")
     informative = report.get("informative_sensors", []) or []
     constant = report.get("constant_sensors", []) or []
-    st.write(f"**Informative sensors ({len(informative)}):**")
-    st.code(", ".join(informative))
-    st.write(f"**Constant / excluded sensors ({len(constant)}):**")
-    st.code(", ".join(constant))
+    near_constant = report.get("near_constant_sensors", []) or []
+    with st.expander("Sensor categories and full channel lists", expanded=False):
+        col_informative, col_excluded = st.columns(2)
+        with col_informative:
+            ui.AeroSensorGroup("Informative sensors", informative)
+            ui.AeroSensorGroup("Near-constant sensors", near_constant, accent="#9578E8")
+        with col_excluded:
+            ui.AeroSensorGroup("Constant / excluded sensors", constant, accent="#E7AE62")
 
-    # Distribution-shift summary (KS test): count same vs shifted.
     shift = report.get("shift_results", {}) or {}
     shifted = sum(
         1 for v in shift.values() if isinstance(v, dict) and not v.get("same_distribution", True)
     )
     total = len(shift)
     if total:
-        st.write(
-            f"**Train/test distribution shift:** {shifted}/{total} sensors differ "
-            f"(KS test, alpha=0.05)."
+        ui.AeroStatusBadge(
+            f"Train/test distribution shift: {shifted} of {total} sensors "
+            "(Kolmogorov–Smirnov test, alpha=0.05)",
+            "warn" if shifted else "ok",
         )
 
-    # Trend comparison (Cohen's d) summary.
+
+def _render_shift_details(report: dict[str, Any]) -> None:
+    shift = report.get("shift_results", {}) or {}
+    if not shift:
+        ui.AeroEmptyState("No train/test distribution-shift results are available.")
+        return
+    rows = [
+        {
+            "Sensor": name,
+            "KS statistic": round(result.get("statistic", 0.0), 4),
+            "p-value": ui.fmt_pvalue(result.get("p_value")),
+            "Same distribution": "Yes" if result.get("same_distribution") else "No",
+        }
+        for name, result in shift.items()
+        if isinstance(result, dict)
+    ]
+    ui.data_table(rows)
+    import pandas as pd
+
+    ui.csv_export_button(pd.DataFrame(rows), "sensor_distribution_shift.csv")
+
+
+def _render_trend_comparison(report: dict[str, Any]) -> None:
     trend = report.get("trend_comparison", {}) or {}
     if trend:
         rows = [
@@ -81,14 +136,15 @@ def _render_sensors(report: dict[str, Any]) -> None:
                 "Sensor": name,
                 "Train slope": round(v.get("train_slope_mean", 0.0), 5),
                 "Test slope": round(v.get("test_slope_mean", 0.0), 5),
-                "Cohen's d": round(v.get("cohen_d", 0.0), 3),
+                "Cohen's d": ui.fmt_num(v.get("cohen_d"), 3),
                 "Effect": v.get("effect_size_interpretation", ""),
                 "Significant": "Yes" if v.get("significant_difference") else "No",
             }
             for name, v in trend.items()
             if isinstance(v, dict)
         ]
-        st.write("**Degradation-rate comparison (train vs test):**")
+        ui.section("Degradation-Rate Comparison (Train vs Test)")
+        st.caption("Saved per-sensor slope comparison, including effect size and significance.")
         ui.data_table(rows)
         if rows:
             import pandas as pd
@@ -143,19 +199,11 @@ def _render_correlations(report: dict[str, Any]) -> None:
         rows.append(
             {
                 "Sensor": name,
-                "Pearson r": round(p.get("statistic", float("nan")), 4)
-                if p.get("statistic") is not None
-                else "N/A",
-                "Pearson p": round(p.get("p_value", float("nan")), 4)
-                if p.get("p_value") is not None
-                else "N/A",
-                "Spearman ρ": round(s.get("statistic", float("nan")), 4)
-                if s.get("statistic") is not None
-                else "N/A",
-                "Spearman p": round(s.get("p_value", float("nan")), 4)
-                if s.get("p_value") is not None
-                else "N/A",
-                "n": p.get("n", "N/A"),
+                "Pearson r": ui.fmt_num(p.get("statistic"), 4),
+                "Pearson p": ui.fmt_pvalue(p.get("p_value")),
+                "Spearman ρ": ui.fmt_num(s.get("statistic"), 4),
+                "Spearman p": ui.fmt_pvalue(s.get("p_value")),
+                "n": p.get("n") if p.get("n") is not None else "N/A",
             }
         )
     if rows:
@@ -166,78 +214,264 @@ def _render_correlations(report: dict[str, Any]) -> None:
         ui.csv_export_button(df, "sensor_rul_correlation.csv")
 
 
-def _render_chi_square(report: dict[str, Any]) -> None:
-    """Render FR-04 Chi-square test result."""
-    cs = report.get("chi_square_result", {}) or {}
-    if not cs or "error" in cs:
+def _render_stat_test(
+    title: str,
+    description: str,
+    statistic_label: str,
+    statistic: Any,
+    p_value: Any,
+    significant: bool,
+    assumption_passed: bool,
+    effect_label: str,
+    effect_size: Any,
+    effect_interpretation: str,
+    interpretation: str,
+    assumption_detail: str,
+) -> None:
+    """Render a concise statistical test summary with expandable detail."""
+    with st.container(border=True):
+        st.markdown(f"#### {title}")
+        st.caption(description)
+        stat_col, p_col = st.columns(2)
+        with stat_col:
+            st.metric(statistic_label, ui.fmt_num(statistic, 4))
+        with p_col:
+            st.metric("p-value", ui.fmt_pvalue(p_value))
+        result = "Statistically significant" if significant else "Not statistically significant"
+        assumption = "Assumptions met" if assumption_passed else "Assumptions not met"
+        st.caption(f"{result} · {assumption}")
+        st.caption(f"{effect_label}: {ui.fmt_num(effect_size, 4)} ({effect_interpretation})")
+        with st.expander("Interpretation and assumption details"):
+            st.write(interpretation)
+            if assumption_detail:
+                st.write(assumption_detail)
+
+
+def _render_statistical_tests(report: dict[str, Any]) -> None:
+    """Present all saved confirmatory tests in a consistent, compact layout."""
+    chi_square = report.get("chi_square_result", {}) or {}
+    mann_whitney = report.get("mann_whitney_result", {}) or {}
+    anova = report.get("anova_result", {}) or {}
+    if not any(result and "error" not in result for result in (chi_square, mann_whitney, anova)):
         return
-    ui.section("Chi-Square Test of Independence")
-    st.write(
-        f"Tests association between {cs.get('sensor', 'sensor')} category (high/low at median) "
-        "and RUL category (high/low at median)."
-    )
-    ui.kpi_row(
-        [
-            {"label": "Chi-square", "value": ui.fmt_num(cs.get("chi2_statistic", 0.0), 4)},
-            {"label": "p-value", "value": ui.fmt_num(cs.get("chi2_p_value", 0.0), 4)},
-            {"label": "Significant", "value": "Yes" if cs.get("significant") else "No"},
-            {"label": "Assumption met", "value": "Yes" if cs.get("assumption_passed") else "No"},
-            {"label": "Cramér's V", "value": ui.fmt_num(cs.get("effect_size", 0.0), 4)},
-        ]
-    )
-    st.markdown(f"**Interpretation:** {cs.get('interpretation', '')}")
-    st.markdown(f"**Assumption detail:** {cs.get('assumption_detail', '')}")
+
+    ui.section("Statistical Tests")
+    first_row = st.columns(2)
+    if chi_square and "error" not in chi_square:
+        with first_row[0]:
+            _render_stat_test(
+                "Chi-Square Test of Independence",
+                (
+                    f"{chi_square.get('sensor', 'sensor')} category and RUL category "
+                    "(both split at their medians)."
+                ),
+                "Chi-square",
+                chi_square.get("chi2_statistic", 0.0),
+                chi_square.get("chi2_p_value", 0.0),
+                bool(chi_square.get("significant")),
+                bool(chi_square.get("assumption_passed")),
+                "Cramér's V",
+                chi_square.get("effect_size", 0.0),
+                str(chi_square.get("effect_size_interpretation", "")),
+                str(chi_square.get("interpretation", "")),
+                str(chi_square.get("assumption_detail", "")),
+            )
+    if mann_whitney and "error" not in mann_whitney:
+        with first_row[1]:
+            _render_stat_test(
+                "Mann–Whitney U Test",
+                (
+                    f"Final-cycle {mann_whitney.get('sensor', 'sensor')} values for "
+                    "high- vs low-RUL engines (median split; non-parametric). "
+                    f"High-RUL median: {ui.fmt_num(mann_whitney.get('high_rul_median', 0.0), 2)} · "
+                    f"Low-RUL median: {ui.fmt_num(mann_whitney.get('low_rul_median', 0.0), 2)}."
+                ),
+                "U statistic",
+                mann_whitney.get("statistic", 0.0),
+                mann_whitney.get("p_value", 0.0),
+                bool(mann_whitney.get("significant")),
+                bool(mann_whitney.get("assumption_passed")),
+                "Effect size",
+                mann_whitney.get("effect_size", 0.0),
+                str(mann_whitney.get("effect_size_interpretation", "")),
+                str(mann_whitney.get("interpretation", "")),
+                str(mann_whitney.get("assumption_detail", "")),
+            )
+    if anova and "error" not in anova:
+        _render_stat_test(
+            "One-Way ANOVA",
+            (
+                f"Final-cycle {anova.get('sensor', 'sensor')} values across engine "
+                "cycle-length terciles."
+            ),
+            "F statistic",
+            anova.get("statistic", 0.0),
+            anova.get("p_value", 0.0),
+            bool(anova.get("significant")),
+            bool(anova.get("assumption_passed")),
+            "Eta-squared",
+            anova.get("effect_size", 0.0),
+            str(anova.get("effect_size_interpretation", "")),
+            str(anova.get("interpretation", "")),
+            str(anova.get("assumption_detail", "")),
+        )
 
 
-def _render_mann_whitney(report: dict[str, Any]) -> None:
-    """Render FR-04 Mann-Whitney U test result."""
-    mw = report.get("mann_whitney_result", {}) or {}
-    if not mw or "error" in mw:
+def _render_correlation_heatmap(report: dict[str, Any]) -> None:
+    """Sensor correlation heatmap built from the report correlation matrix."""
+    cm = (report.get("train_profile", {}) or {}).get("correlation_matrix") or []
+    if not cm or not cm[0]:
+        ui.AeroEmptyState("No sensor correlation matrix available in the EDA report.")
         return
-    ui.section("Mann--Whitney U Test")
-    st.write(
-        f"Compares final-cycle {mw.get('sensor', 'sensor')} values between engines "
-        "with high vs low RUL (median split). Non-parametric."
-    )
-    ui.kpi_row(
-        [
-            {"label": "U statistic", "value": ui.fmt_num(mw.get("statistic", 0.0), 2)},
-            {"label": "p-value", "value": ui.fmt_num(mw.get("p_value", 0.0), 4)},
-            {"label": "Significant", "value": "Yes" if mw.get("significant") else "No"},
-            {"label": "High RUL median", "value": ui.fmt_num(mw.get("high_rul_median", 0.0), 2)},
-            {"label": "Low RUL median", "value": ui.fmt_num(mw.get("low_rul_median", 0.0), 2)},
-        ]
-    )
-    st.markdown(f"**Interpretation:** {mw.get('interpretation', '')}")
-
-
-def _render_anova(report: dict[str, Any]) -> None:
-    """Render FR-04 One-Way ANOVA result."""
-    av = report.get("anova_result", {}) or {}
-    if not av or "error" in av:
+    columns = list(cm[0].keys())
+    index = {name: i for i, name in enumerate(columns)}
+    sensor_names = [c for c in columns if c.startswith("sensor_")]
+    if len(sensor_names) < 2:
+        ui.AeroEmptyState("At least two sensor columns are required for a correlation heatmap.")
         return
-    ui.section("One-Way ANOVA")
-    st.write(
-        f"Compares final-cycle {av.get('sensor', 'sensor')} values across engine "
-        "groups (cycle-length terciles). Gated on normality and homogeneity."
+    z: list[list[float]] = []
+    for si in sensor_names:
+        row: list[float] = []
+        for sj in sensor_names:
+            if si == sj:
+                row.append(1.0)
+                continue
+            val = cm[index[si]].get(sj)
+            if val is None or val != val:
+                val = float("nan")
+            row.append(float(val))
+        z.append(row)
+
+    import plotly.graph_objects as go
+
+    fig = go.Figure(
+        data=go.Heatmap(
+            z=z,
+            x=sensor_names,
+            y=sensor_names,
+            colorscale="Viridis",
+            colorbar={"title": "Pearson r"},
+        )
     )
-    ui.kpi_row(
-        [
-            {"label": "F statistic", "value": ui.fmt_num(av.get("statistic", 0.0), 4)},
-            {"label": "p-value", "value": ui.fmt_num(av.get("p_value", 0.0), 4)},
-            {"label": "Significant", "value": "Yes" if av.get("significant") else "No"},
-            {"label": "Assumptions met", "value": "Yes" if av.get("assumption_passed") else "No"},
-            {"label": "Eta-squared", "value": ui.fmt_num(av.get("effect_size", 0.0), 4)},
-        ]
+
+    ui.AeroChartPanel(
+        title="Sensor Correlation Heatmap",
+        description="Pearson correlation between numeric sensor signals (train set).",
+        render_fn=lambda: charts.render(fig),
+        show_table=False,
     )
-    st.markdown(f"**Interpretation:** {av.get('interpretation', '')}")
-    st.markdown(f"**Assumption detail:** {av.get('assumption_detail', '')}")
+
+
+def _render_interactive_explorer(report: dict[str, Any]) -> None:
+    """Explore observed FD001 sensor distributions and cycle-level means."""
+    ui.section("Sensor exploration")
+    names = _sensor_names(report)
+    if not names:
+        ui.AeroEmptyState("No sensor metadata available for interactive filtering.")
+        return
+    sensor = st.selectbox("Sensor", names, key="eda_sensor")
+    analysis = st.radio(
+        "Analysis",
+        ["Train/test distribution", "Mean by cycle"],
+        horizontal=True,
+        key="eda_analysis",
+    )
+    shift = (report.get("shift_results", {}) or {}).get(sensor)
+    trend = (report.get("trend_comparison", {}) or {}).get(sensor)
+    corr = (report.get("correlation_results", {}) or {}).get(sensor)
+    norm = (report.get("normality_results", {}) or {}).get(sensor)
+    if analysis == "Train/test distribution":
+        train = dl.load_fd001_split("train")
+        test = dl.load_fd001_split("test")
+        ui.AeroChartPanel(
+            title=f"{sensor} observed distribution",
+            description="Observed raw readings across the train and test splits.",
+            render_fn=lambda: charts.render(
+                charts.box_comparison_chart(
+                    f"{sensor} train/test distribution",
+                    {"Train": train[sensor].tolist(), "Test": test[sensor].tolist()},
+                    x_title="Dataset",
+                    y_title=sensor,
+                    height=320,
+                )
+            ),
+            caption=(
+                "Box plots summarize observed sensor values; test trajectories are "
+                "truncated by design."
+            ),
+            show_table=False,
+        )
+    else:
+        split = st.selectbox("Dataset split", ["Train", "Test"], key="eda_cycle_split")
+        observed = dl.load_fd001_split(split.lower())
+        cycle_means = (
+            observed.groupby("cycle")[sensor]
+            .mean()
+            .reset_index(name="Mean sensor value")
+        )
+        ui.AeroChartPanel(
+            title=f"{sensor} mean by cycle · {split}",
+            description="Mean observed sensor value across engines at each cycle.",
+            render_fn=lambda data: charts.render(
+                charts.line_chart(
+                    f"{sensor} mean by cycle · {split}",
+                    data["cycle"].tolist(),
+                    data["Mean sensor value"].tolist(),
+                    x_title="Cycle",
+                    y_title=sensor,
+                    height=320,
+                )
+            ),
+            df=cycle_means,
+            caption=(
+                f"Mean across engines for each observed {split.lower()} cycle; "
+                "this is descriptive, not a fault indicator."
+            ),
+            show_table=False,
+        )
+        ui.csv_export_button(cycle_means, f"{sensor}_{split.lower()}_cycle_means.csv")
+    with st.expander(f"{sensor} statistical context", expanded=False):
+        columns = st.columns(2)
+        if isinstance(shift, dict):
+            with columns[0]:
+                st.markdown("**Train/test distribution**")
+                st.caption(
+                    f"KS statistic: {ui.fmt_num(shift.get('statistic'), 4)} · "
+                    f"p-value: {ui.fmt_pvalue(shift.get('p_value'))} "
+                    f"· same distribution: {shift.get('same_distribution')}"
+                )
+        if isinstance(trend, dict):
+            with columns[1]:
+                st.markdown("**Degradation-rate comparison**")
+                st.caption(
+                    f"Train slope: {ui.fmt_num(trend.get('train_slope_mean'), 5)} · "
+                    f"test slope: {ui.fmt_num(trend.get('test_slope_mean'), 5)} · "
+                    f"Cohen's d: {ui.fmt_num(trend.get('cohen_d'), 3)}"
+                )
+        if isinstance(corr, dict):
+            p = corr.get("pearson", {}) or {}
+            s = corr.get("spearman", {}) or {}
+            with columns[0]:
+                st.markdown("**Association with RUL**")
+                st.caption(
+                    f"Pearson r: {ui.fmt_num(p.get('statistic'), 4)} · "
+                    f"Spearman ρ: {ui.fmt_num(s.get('statistic'), 4)}"
+                )
+        if isinstance(norm, dict):
+            train_n = norm.get("train", {}) or {}
+            test_n = norm.get("test", {}) or {}
+            with columns[1]:
+                st.markdown("**Normality (Shapiro p-value)**")
+                st.caption(
+                    f"Train: {ui.fmt_pvalue(train_n.get('shapiro_p_value'))} · "
+                    f"Test: {ui.fmt_pvalue(test_n.get('shapiro_p_value'))}"
+                )
 
 
 def _render_plots(report: dict[str, Any]) -> None:
     ui.section("Saved EDA Plots")
     plots = report.get("plots", {}) or {}
-    # Prefer the well-known static files.
+
     candidates = [
         ("rul", plots.get("rul")),
         ("cycles_per_unit", plots.get("cycles_per_unit")),
@@ -246,43 +480,91 @@ def _render_plots(report: dict[str, Any]) -> None:
     ]
     from pathlib import Path
 
+    columns = st.columns(2)
     shown = 0
     for name, path in candidates:
         if not path:
             continue
         p = Path(path)
-        if p.exists():
-            st.image(str(p), caption=name.replace("_", " ").title(), width="stretch")
-            shown += 1
+        if not p.exists():
+            continue
+        caption = name.replace("_", " ").title()
+
+        def _show_plot(p: Path = p, caption: str = caption) -> None:
+            st.image(str(p), caption=caption, width="stretch")
+
+        with columns[shown % len(columns)]:
+            ui.AeroChartPanel(
+                title=f"EDA Plot: {caption}",
+                description="Saved matplotlib figure from the EDA report.",
+                render_fn=_show_plot,
+            )
+        shown += 1
     if shown == 0:
         st.info("No saved EDA plots found in reports/eda/plots.")
 
 
 def render() -> None:
     """Render the Data Quality & EDA page."""
-    st.set_page_config(page_title="Data Explorer & Quality", page_icon="📊", layout="wide")
-    ui.page_header(
-        "Data Explorer & Quality",
-        "Exploratory analysis of the NASA C-MAPSS FD001 benchmark",
-        "nasa",
+    ui.AeroCommandHeader(
+        title="Data Explorer & Quality",
+        subtitle="Exploratory analysis of the NASA C-MAPSS FD001 benchmark",
+        source_kinds=["nasa"],
+        status="Dataset status: NASA C-MAPSS FD001 simulated",
     )
-    ui.freshness_badge(dl.REPORTS_DIR / "eda" / "eda_report.json", "EDA report freshness")
-    st.divider()
-
     report = dl.load_eda_report()
     if report is None:
         ui.missing_artifact("EDA report", "reports/eda/eda_report.json")
         return
 
-    _render_quality(report)
-    _render_rul(report)
-    _render_sensors(report)
-    _render_correlations(report)
-    _render_chi_square(report)
-    _render_mann_whitney(report)
-    _render_anova(report)
-    _render_plots(report)
-
-    ui.section("Exploratory Findings")
-    for item in report.get("exploratory_findings", []) or []:
-        st.markdown(f"- {item}")
+    _render_kpi_cards(report)
+    train = report.get("train_profile", {}) or {}
+    test = report.get("test_profile", {}) or {}
+    st.caption(
+        f"Training duplicates: {(train.get('n_duplicates') or 0):,} · "
+        f"test duplicates: {(test.get('n_duplicates') or 0):,} · "
+        "test trajectories are truncated by design."
+    )
+    sensor_tab, quality_tab, evidence_tab, findings_tab = st.tabs(
+        ["Sensor comparison", "Dataset quality", "Statistical evidence", "Findings & plots"]
+    )
+    with sensor_tab:
+        _render_interactive_explorer(report)
+    with quality_tab:
+        _render_quality(report)
+        _render_sensors(report)
+    with evidence_tab:
+        with st.expander("Train/test distribution shifts", expanded=False):
+            _render_shift_details(report)
+        with st.expander("Degradation-rate comparisons", expanded=False):
+            _render_trend_comparison(report)
+        with st.expander("Sensor correlations", expanded=False):
+            _render_correlations(report)
+        with st.expander("Confirmatory statistical tests", expanded=False):
+            _render_statistical_tests(report)
+        with st.expander("Training-set RUL profile", expanded=False):
+            _render_rul(report)
+        with st.expander("Training sensor-correlation heatmap", expanded=False):
+            _render_correlation_heatmap(report)
+    with findings_tab:
+        ui.section("Exploratory findings")
+        for finding in report.get("exploratory_findings", []) or []:
+            text = str(finding)
+            if text.startswith("Constant sensors (zero variance):"):
+                text = (
+                    "Constant sensors have zero variance; "
+                    "full channel list is in Sensor Analysis."
+                )
+            elif text.startswith("Informative sensors showing degradation trends:"):
+                text = (
+                    "Informative sensors show degradation trends; "
+                    "full channel list is in Sensor Analysis."
+                )
+            elif text.startswith("Near-constant sensors (std < 1e-10):"):
+                text = "No near-constant sensors were identified (std < 1e-10)."
+            st.markdown(f"- {escape(text)}")
+        _render_plots(report)
+        ui.freshness_badge(
+            dl.REPORTS_DIR / "eda" / "eda_report.json",
+            "EDA report freshness",
+        )

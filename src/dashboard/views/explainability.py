@@ -42,14 +42,26 @@ def _render_methodology(expl: dict[str, Any]) -> None:
     )
     ui.AeroMetadataGrid(
         [
-            {"label": "Model version", "value": expl.get("model_version", "—"),
-             "detail": "Reused; not retrained for explanations"},
-            {"label": "Features explained", "value": expl.get("n_features", "—"),
-             "detail": "Saved training order"},
-            {"label": "Background samples", "value": expl.get("background_size", "—"),
-             "detail": "SHAP explanation artifact"},
-            {"label": "Additivity tolerance", "value": consistency.get("tolerance", "—"),
-             "detail": "Saved consistency validation"},
+            {
+                "label": "Model version",
+                "value": expl.get("model_version", "—"),
+                "detail": "Reused; not retrained for explanations",
+            },
+            {
+                "label": "Features explained",
+                "value": expl.get("n_features", "—"),
+                "detail": "Saved training order",
+            },
+            {
+                "label": "Background samples",
+                "value": expl.get("background_size", "—"),
+                "detail": "SHAP explanation artifact",
+            },
+            {
+                "label": "Additivity tolerance",
+                "value": consistency.get("tolerance", "—"),
+                "detail": "Saved consistency validation",
+            },
         ],
         columns=4,
     )

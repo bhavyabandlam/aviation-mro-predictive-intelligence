@@ -187,9 +187,7 @@ def _render_value_and_risk_charts(inv: dict[str, Any]) -> None:
         "Group turnover": ("group_turnover", "Group turns / year", False),
     }
     available_measures = {
-        label: details
-        for label, details in measures.items()
-        if details[0] in df.columns
+        label: details for label, details in measures.items() if details[0] in df.columns
     }
     if not available_measures:
         ui.AeroEmptyState("No supported valuation or turnover measures are available.")
@@ -276,16 +274,16 @@ def _render_stockout(inv: dict[str, Any]) -> None:
     ranked = sorted(risk, key=lambda r: r.get("stockout_probability", 0.0), reverse=True)
     ui.section("Highest stockout-probability parts")
     top_parts = [
-            {
-                "Part": r.get("part_number"),
-                "Family": r.get("part_family"),
-                "Shop": r.get("shop_id"),
-                "Stockout Prob.": round(r.get("stockout_probability", 0.0), 4),
-                "Fill Rate": round(r.get("fill_rate", 0.0), 4),
-                "Risk": r.get("risk_category"),
-            }
-            for r in ranked[:15]
-        ]
+        {
+            "Part": r.get("part_number"),
+            "Family": r.get("part_family"),
+            "Shop": r.get("shop_id"),
+            "Stockout Prob.": round(r.get("stockout_probability", 0.0), 4),
+            "Fill Rate": round(r.get("fill_rate", 0.0), 4),
+            "Risk": r.get("risk_category"),
+        }
+        for r in ranked[:15]
+    ]
     ui.data_table(top_parts)
     with st.expander("All stockout-risk records", expanded=False):
         ui.data_table(
@@ -311,17 +309,17 @@ def _render_reorder(inv: dict[str, Any]) -> None:
         st.info("No reorder point records.")
         return
     table_rows = [
-            {
-                "Part": r.get("part_number"),
-                "Family": r.get("part_family"),
-                "Shop": r.get("shop_id"),
-                "Lead Time (wk)": round(r.get("lead_time_weeks", 0.0), 2),
-                "Service Level": r.get("service_level"),
-                "ROP": round(r.get("reorder_point", 0.0), 1),
-                "Safety Stock": round(r.get("safety_stock", 0.0), 1),
-            }
-            for r in rop[:20]
-        ]
+        {
+            "Part": r.get("part_number"),
+            "Family": r.get("part_family"),
+            "Shop": r.get("shop_id"),
+            "Lead Time (wk)": round(r.get("lead_time_weeks", 0.0), 2),
+            "Service Level": r.get("service_level"),
+            "ROP": round(r.get("reorder_point", 0.0), 1),
+            "Safety Stock": round(r.get("safety_stock", 0.0), 1),
+        }
+        for r in rop[:20]
+    ]
     ui.data_table(table_rows)
     with st.expander("Full reorder-point records", expanded=False):
         ui.data_table(
@@ -382,17 +380,17 @@ def _render_recommendations(inv: dict[str, Any]) -> None:
     filtered = [r for r in recs if _match(r)]
     st.write(f"Showing {len(filtered)} of {len(recs)} recommendations.")
     recommendation_rows = [
-            {
-                "Part": r.get("part_number"),
-                "Shop": r.get("shop_id"),
-                "Type": r.get("recommendation_type"),
-                "Priority": r.get("priority"),
-                "Current": round(r.get("current_value", 0.0), 1),
-                "Recommended": round(r.get("recommended_value", 0.0), 1),
-                "Change %": round(r.get("change_pct", 0.0), 1),
-            }
-            for r in filtered[:15]
-        ]
+        {
+            "Part": r.get("part_number"),
+            "Shop": r.get("shop_id"),
+            "Type": r.get("recommendation_type"),
+            "Priority": r.get("priority"),
+            "Current": round(r.get("current_value", 0.0), 1),
+            "Recommended": round(r.get("recommended_value", 0.0), 1),
+            "Change %": round(r.get("change_pct", 0.0), 1),
+        }
+        for r in filtered[:15]
+    ]
     ui.data_table(recommendation_rows, max_rows=15)
     with st.expander("All matching recommendations", expanded=False):
         ui.data_table(

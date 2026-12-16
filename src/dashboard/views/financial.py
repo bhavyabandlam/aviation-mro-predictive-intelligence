@@ -78,9 +78,7 @@ def _render_cost_breakdown(fin: dict[str, Any]) -> None:
                 synthetic=True,
                 label="Export cost breakdown (CSV + HTML)",
             )
-    st.caption(
-        "Bar chart: maintenance cost category on the y-axis, cost in USD on the x-axis."
-    )
+    st.caption("Bar chart: maintenance cost category on the y-axis, cost in USD on the x-axis.")
 
 
 def _render_kpis(fin: dict[str, Any]) -> None:
@@ -160,9 +158,7 @@ def _render_scenarios(fin: dict[str, Any]) -> None:
             if isinstance(s, dict)
         ]
         scenario_values = [
-            float(s.get(metric_key, 0.0))
-            for s in scenarios.values()
-            if isinstance(s, dict)
+            float(s.get(metric_key, 0.0)) for s in scenarios.values() if isinstance(s, dict)
         ]
         ui.AeroChartPanel(
             title=f"{selected_metric} by scenario",
@@ -210,9 +206,7 @@ def _render_scenarios(fin: dict[str, Any]) -> None:
                 synthetic=True,
                 label="Export scenario analysis (CSV + HTML)",
             )
-    st.caption(
-        "Bar chart: scenario on the y-axis, total annual cost in USD on the x-axis."
-    )
+    st.caption("Bar chart: scenario on the y-axis, total annual cost in USD on the x-axis.")
 
 
 def _render_labor(fin: dict[str, Any]) -> None:
@@ -498,9 +492,7 @@ def render() -> None:
     has_sensitivity = bool(fin.get("sensitivity_analysis"))
     if has_sensitivity:
         tab_names.append("Sensitivity")
-    scenario_tab, cost_tab, operations_tab, assumptions_tab, *sensitivity_tabs = st.tabs(
-        tab_names
-    )
+    scenario_tab, cost_tab, operations_tab, assumptions_tab, *sensitivity_tabs = st.tabs(tab_names)
     with scenario_tab:
         _render_scenarios(fin)
     with cost_tab:
@@ -518,15 +510,29 @@ def render() -> None:
         metadata = fin.get("metadata", {}) or {}
         ui.AeroMetadataGrid(
             [
-                {"label": "Data source", "value": metadata.get("source", "—"),
-                 "detail": "Synthetic financial data"},
-                {"label": "Random seed", "value": metadata.get("random_seed", "—"),
-                 "detail": "Reproducibility metadata"},
-                {"label": "Fingerprint", "value": metadata.get("data_fingerprint", "—"),
-                 "detail": "Saved dataset fingerprint"},
-                {"label": "Report freshness", "value": dl.artefact_freshness(
-                    dl.REPORTS_DIR / "financial" / "financial_analysis.json"
-                ) or "Unknown", "detail": "Saved report modification time · UTC"},
+                {
+                    "label": "Data source",
+                    "value": metadata.get("source", "—"),
+                    "detail": "Synthetic financial data",
+                },
+                {
+                    "label": "Random seed",
+                    "value": metadata.get("random_seed", "—"),
+                    "detail": "Reproducibility metadata",
+                },
+                {
+                    "label": "Fingerprint",
+                    "value": metadata.get("data_fingerprint", "—"),
+                    "detail": "Saved dataset fingerprint",
+                },
+                {
+                    "label": "Report freshness",
+                    "value": dl.artefact_freshness(
+                        dl.REPORTS_DIR / "financial" / "financial_analysis.json"
+                    )
+                    or "Unknown",
+                    "detail": "Saved report modification time · UTC",
+                },
             ],
             columns=4,
         )

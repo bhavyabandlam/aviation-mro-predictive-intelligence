@@ -49,8 +49,7 @@ def _render_legend() -> None:
         (
             "Synthetic Financial",
             "Seeded synthetic cost data",
-            "Locally generated labour, downtime, holding and stockout cost parameters "
-            "(seed=42).",
+            "Locally generated labour, downtime, holding and stockout cost parameters (seed=42).",
             "#32C59B",
         ),
         (
@@ -190,9 +189,7 @@ def _render_artifacts() -> None:
             "Artifact": name,
             "Status": "Present" if info["exists"] else "Missing",
             "Size": f"{info['size_kb']:,.1f} KB" if info["exists"] else "—",
-            "Last modified (UTC)": (
-                dl.artefact_freshness(info["path"]) if info["exists"] else None
-            )
+            "Last modified (UTC)": (dl.artefact_freshness(info["path"]) if info["exists"] else None)
             or "—",
             "Path": _display_path(str(info["path"])),
         }
@@ -204,9 +201,7 @@ def _render_artifacts() -> None:
         key="provenance_artifact_status",
     )
     visible_rows = (
-        rows
-        if status_filter == "All"
-        else [row for row in rows if row["Status"] == status_filter]
+        rows if status_filter == "All" else [row for row in rows if row["Status"] == status_filter]
     )
     ui.data_table(visible_rows)
     st.caption("Presence and file sizes describe local saved artifacts, not live service health.")
@@ -250,10 +245,7 @@ def _render_model_registry() -> None:
 
             df = pd.DataFrame(rows)
             ui.data_table(
-                [
-                    {**row, "Artifact Path": _display_path(str(row["Artifact Path"]))}
-                    for row in rows
-                ]
+                [{**row, "Artifact Path": _display_path(str(row["Artifact Path"]))} for row in rows]
             )
             ui.csv_export_button(df, "model_registry.csv")
             ui.export_section(

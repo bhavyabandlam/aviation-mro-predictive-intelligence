@@ -103,7 +103,7 @@ class TestDashboardNavigation:
 
         source = inspect.getsource(app_module)
         assert 'position="hidden"' in source
-        assert "st.page_link(page, width=\"stretch\")" in source
+        assert 'st.page_link(page, width="stretch")' in source
         assert "AeroSidebar()" in source
         assert source.count("    AeroSidebar()") == 1
 
@@ -116,4 +116,4 @@ class TestDashboardNavigation:
         source = inspect.getsource(app_module)
         assert "Command Modules" in source
         assert source.count(":material/") == 9
-        assert "icon=\"🏠\"" not in source
+        assert 'icon="🏠"' not in source

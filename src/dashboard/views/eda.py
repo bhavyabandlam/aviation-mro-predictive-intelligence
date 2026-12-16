@@ -404,11 +404,7 @@ def _render_interactive_explorer(report: dict[str, Any]) -> None:
     else:
         split = st.selectbox("Dataset split", ["Train", "Test"], key="eda_cycle_split")
         observed = dl.load_fd001_split(split.lower())
-        cycle_means = (
-            observed.groupby("cycle")[sensor]
-            .mean()
-            .reset_index(name="Mean sensor value")
-        )
+        cycle_means = observed.groupby("cycle")[sensor].mean().reset_index(name="Mean sensor value")
         ui.AeroChartPanel(
             title=f"{sensor} mean by cycle · {split}",
             description="Mean observed sensor value across engines at each cycle.",
@@ -552,8 +548,7 @@ def render() -> None:
             text = str(finding)
             if text.startswith("Constant sensors (zero variance):"):
                 text = (
-                    "Constant sensors have zero variance; "
-                    "full channel list is in Sensor Analysis."
+                    "Constant sensors have zero variance; full channel list is in Sensor Analysis."
                 )
             elif text.startswith("Informative sensors showing degradation trends:"):
                 text = (

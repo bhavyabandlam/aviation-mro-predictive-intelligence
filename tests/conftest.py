@@ -416,3 +416,33 @@ def feature_config() -> FeatureConfig:
         rul_cap=125,
         random_seed=42,
     )
+
+
+@pytest.fixture(autouse=True)
+def synthetic_fd001_dashboard_splits(
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> None:
+    """Keep dashboard EDA smoke tests independent of gitignored NASA files."""
+    if request.node.name not in {
+        "test_each_page_renders_via_navigation",
+        "test_sensor_categories_and_findings_remain_visible",
+    }:
+        return
+
+    from dashboard import data_loader
+
+    random_state = np.random.get_state()
+    try:
+        splits = {
+            "train": request.getfixturevalue("synthetic_train_data"),
+            "test": request.getfixturevalue("synthetic_test_data"),
+        }
+    finally:
+        np.random.set_state(random_state)
+
+    def load_synthetic_split(split: str) -> pd.DataFrame:
+        if split not in splits:
+            raise ValueError(f"Unsupported FD001 split: {split}")
+        return splits[split].copy()
+
+    monkeypatch.setattr(data_loader, "load_fd001_split", load_synthetic_split, raising=False)

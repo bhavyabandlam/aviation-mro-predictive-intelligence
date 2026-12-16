@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="300" viewBox="0 0 800 300" role="img" aria-label="AeroCore OS aviation command center illustration">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0A1830"/>
+      <stop offset="100%" stop-color="#06101F"/>
+    </linearGradient>
+    <linearGradient id="fuselage" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1B3A5F"/>
+      <stop offset="100%" stop-color="#0E2A47"/>
+    </linearGradient>
+    <linearGradient id="wing" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#00D9F5" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#438BFF" stop-opacity="0.9"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#00D9F5" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#00D9F5" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="horizon" cx="0.5" cy="1" r="0.8">
+      <stop offset="0%" stop-color="#438BFF" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#438BFF" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+  </defs>
+  <rect width="800" height="300" fill="url(#bg)"/>
+  <rect width="800" height="300" fill="url(#glow)"/>
+  <rect width="800" height="300" fill="url(#horizon)"/>
+  <g stroke="#9DB2CC" stroke-opacity="0.12" stroke-width="1">
+    <line x1="0" y1="50" x2="800" y2="50"/>
+    <line x1="0" y1="100" x2="800" y2="100"/>
+    <line x1="0" y1="150" x2="800" y2="150"/>
+    <line x1="0" y1="200" x2="800" y2="200"/>
+    <line x1="0" y1="250" x2="800" y2="250"/>
+    <line x1="100" y1="0" x2="100" y2="300"/>
+    <line x1="250" y1="0" x2="250" y2="300"/>
+    <line x1="450" y1="0" x2="450" y2="300"/>
+    <line x1="650" y1="0" x2="650" y2="300"/>
+  </g>
+  <g stroke="#00D9F5" stroke-opacity="0.5" stroke-width="1" fill="none">
+    <circle cx="120" cy="80" r="38"/>
+    <circle cx="120" cy="80" r="24" stroke-dasharray="4 6"/>
+    <line x1="82" y1="80" x2="158" y2="80"/>
+    <line x1="120" cy="42" x2="120" y2="118"/>
+  </g>
+  <path d="M120 80 A 38 38 0 0 1 158 42" stroke="#00D9F5" stroke-opacity="0.7" stroke-width="2" fill="none">
+    <animate attributeName="stroke-dashoffset" from="0" to="-120" dur="6s" repeatCount="indefinite"/>
+  </path>
+  <path d="M120 80 A 38 38 0 0 0 158 42" stroke="#438BFF" stroke-opacity="0.5" stroke-width="2" fill="none" stroke-dasharray="2 10"/>
+  <g stroke="#9DB2CC" stroke-opacity="0.25" stroke-width="1" fill="none">
+    <line x1="0" y1="290" x2="800" y2="290"/>
+  </g>
+  <path d="M0 290 Q 200 250 400 285 T 800 270" stroke="#00D9F5" stroke-opacity="0.35" stroke-width="1.5" fill="none" stroke-dasharray="6 8"/>
+  <g>
+    <path d="M180 210 L360 150 L420 175 L240 235 Z" fill="url(#wing)" opacity="0.85"/>
+    <path d="M620 210 L440 150 L380 175 L560 235 Z" fill="url(#wing)" opacity="0.85"/>
+    <rect x="350" y="170" width="100" height="42" rx="21" fill="url(#fuselage)"/>
+    <rect x="352" y="178" width="96" height="26" rx="13" fill="#0B1526"/>
+    <circle cx="400" cy="191" r="9" fill="#00D9F5"/>
+    <rect x="180" y="168" width="16" height="52" rx="8" fill="#1B2A4A"/>
+    <rect x="604" y="168" width="16" height="52" rx="8" fill="#1B2A4A"/>
+    <path d="M180 168 L140 128 L180 118 Z" fill="#1B2A4A"/>
+    <path d="M604 168 L644 128 L604 118 Z" fill="#1B2A4A"/>
+    <path d="M356 170 L356 118 L420 118 L420 170 Z" fill="#0B1526"/>
+  </g>
+  <ellipse cx="400" cy="222" rx="210" ry="10" fill="#438BFF" opacity="0.25" filter="url(#soft)"/>
+  <g fill="#00D9F5" opacity="0.8">
+    <circle cx="120" cy="230" r="3"/>
+    <circle cx="220" cy="245" r="2"/>
+    <circle cx="520" cy="240" r="2"/>
+    <circle cx="700" cy="235" r="3"/>
+  </g>
+</svg>

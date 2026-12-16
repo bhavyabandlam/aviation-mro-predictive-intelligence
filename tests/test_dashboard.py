@@ -107,7 +107,12 @@ class TestComponents:
 
     def test_fmt_handles_bad_input(self) -> None:
         assert ui.fmt_money("n/a") == "n/a"
-        assert ui.fmt_pct(None) == "None"
+        assert ui.fmt_pct(None) == "N/A"
+        assert ui.fmt_num(float("nan")) == "N/A"
+
+    def test_fmt_pvalue_uses_scientific_notation(self) -> None:
+        assert ui.fmt_pvalue(1.23e-226) == "1.23e-226"
+        assert ui.fmt_pvalue(None) == "N/A"
 
 
 # ---------------------------------------------------------------------------

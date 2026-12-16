@@ -146,9 +146,7 @@ def _render_per_engine(card: dict[str, Any]) -> None:
                 f"Engine {selected_engine} · rank {selected_rank} of {len(ranked)} "
                 "by per-engine test MAE."
             )
-            st.caption(
-                "The saved model card contains errors, not per-cycle predictions."
-            )
+            st.caption("The saved model card contains errors, not per-cycle predictions.")
             st.caption(
                 f"Across engines: mean {ui.fmt_num(summary.get('mean', 0.0), 2)} · "
                 f"median {ui.fmt_num(summary.get('median', 0.0), 2)} cycles."

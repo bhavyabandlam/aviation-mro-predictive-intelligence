@@ -201,9 +201,7 @@ def box_comparison_chart(
                     y=observations,
                     name=label,
                     boxpoints=False,
-                    hovertemplate=(
-                        f"{label}<br>{y_title}: %{{y:.4f}}<extra></extra>"
-                    ),
+                    hovertemplate=(f"{label}<br>{y_title}: %{{y:.4f}}<extra></extra>"),
                 )
             )
     fig.update_layout(showlegend=len(fig.data) > 1, boxmode="group")
@@ -233,9 +231,7 @@ def quantile_range_chart(
             error_y={
                 "type": "data",
                 "array": [high - middle for high, middle in zip(upper, medians, strict=True)],
-                "arrayminus": [
-                    middle - low for middle, low in zip(medians, lower, strict=True)
-                ],
+                "arrayminus": [middle - low for middle, low in zip(medians, lower, strict=True)],
                 "visible": True,
                 "thickness": 2,
                 "width": 7,

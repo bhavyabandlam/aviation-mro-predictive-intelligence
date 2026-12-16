@@ -116,8 +116,7 @@ def render() -> None:
                 "label": "Anomaly candidates",
                 "value": f"{anomaly['test_flagged']:,} / {anomaly['test_total']:,}",
                 "helper": (
-                    f"{ui.fmt_pct((anomaly['test_rate'] or 0) * 100, 2)} "
-                    "of test observations"
+                    f"{ui.fmt_pct((anomaly['test_rate'] or 0) * 100, 2)} of test observations"
                 ),
             }
         )
@@ -163,9 +162,7 @@ def render() -> None:
                 visible_errors = engine_errors_df
             ui.AeroChartPanel(
                 title="Held-out RUL error distribution",
-                description=(
-                    "Filter saved per-engine mean absolute error; lower is better."
-                ),
+                description=("Filter saved per-engine mean absolute error; lower is better."),
                 render_fn=lambda data: charts.render(
                     charts.histogram_chart(
                         "Per-engine RUL test error",
@@ -293,8 +290,10 @@ def render() -> None:
             ui.section("Annual cost breakdown")
             ui.data_table(
                 [
-                    {"Category": key.replace("_cost", "").replace("_", " ").title(),
-                     "Cost (USD)": value}
+                    {
+                        "Category": key.replace("_cost", "").replace("_", " ").title(),
+                        "Cost (USD)": value,
+                    }
                     for key, value in financial["breakdown"].items()
                 ]
             )
@@ -313,8 +312,11 @@ def render() -> None:
         ]
         ui.AeroMetadataGrid(
             [
-                {"label": label, "value": dl.artefact_freshness(path) or "Unknown",
-                 "detail": "Saved report modification time · UTC"}
+                {
+                    "label": label,
+                    "value": dl.artefact_freshness(path) or "Unknown",
+                    "detail": "Saved report modification time · UTC",
+                }
                 for path, label in freshness_items
             ],
             columns=3,

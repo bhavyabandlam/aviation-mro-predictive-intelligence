@@ -71,6 +71,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     rul_model = (models_dir / "baseline_rul_model_v2.pkl").exists() or (
         models_dir / "baseline_rul_model.pkl"
     ).exists()
+    fd002_cp2_model = (models_dir / "fd002_rul_cp2_selected_v1.pkl").exists()
     any_model_pkl = models_dir.exists() and any(models_dir.glob("*.pkl"))
 
     fd002_raw_reason = "requires local NASA FD002 raw data (gitignored); provision data/raw/fd002"
@@ -86,6 +87,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         "python -m aviation_mro.analytics.inventory.data_prep"
     )
     rul_model_reason = "requires trained RUL model artefact under models/ (gitignored)"
+    fd002_cp2_model_reason = "requires FD002 CP2 selected model artefact under models/ (gitignored)"
     fd001_raw_reason = "requires local NASA FD001 raw data (gitignored); provision data/raw/fd001"
 
     for item in items:
@@ -145,6 +147,12 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
             and not rul_model
         ):
             item.add_marker(pytest.mark.skip(reason=rul_model_reason))
+        elif (
+            filename == "test_fd002_explainability.py"
+            and item.name != "test_shap_available_and_version"
+            and not fd002_cp2_model
+        ):
+            item.add_marker(pytest.mark.skip(reason=fd002_cp2_model_reason))
         elif (
             filename == "test_baseline.py"
             and item.name == "test_dataset_fingerprint_returns_dict"

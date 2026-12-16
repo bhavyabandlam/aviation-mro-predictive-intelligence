@@ -71,6 +71,7 @@ module = [
     "plotly.*",
     "sklearn.*",
     "scipy.*",
+    "pyarrow.*",
 ]
 ignore_missing_imports = true
 

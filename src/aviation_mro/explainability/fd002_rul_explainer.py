@@ -166,7 +166,7 @@ def _load_fd002_selected_artifact() -> Any:
         raise FileNotFoundError(f"CP2-selected FD002 RUL artefact not found: {path}")
 
     if not hasattr(__main__, "FD002SelectionArtifacts"):
-        __main__.FD002SelectionArtifacts = FD002SelectionArtifacts
+        setattr(__main__, "FD002SelectionArtifacts", FD002SelectionArtifacts)  # noqa: B010
     return joblib.load(path)
 
 

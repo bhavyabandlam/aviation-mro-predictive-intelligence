@@ -8,16 +8,35 @@ metadata (random seed + fingerprint). Read-only.
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Any
 
 import streamlit as st
+import yaml
 
+from aviation_mro.config import load_data_sources
 from dashboard import components as ui
 from dashboard import data_loader as dl
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DATA_SOURCES_MD = PROJECT_ROOT / "docs" / "DATA_SOURCES.md"
+LOGGER = logging.getLogger(__name__)
+
+
+def _load_source_catalog() -> dict[str, dict[str, Any]] | None:
+    """Load the registered source catalog, returning None when it is unavailable."""
+    try:
+        sources = load_data_sources().get("sources")
+    except (OSError, ValueError, yaml.YAMLError) as exc:
+        LOGGER.warning("Could not load data source registry: %s", exc)
+        return None
+    if not isinstance(sources, dict) or any(
+        not isinstance(source, dict) for source in sources.values()
+    ):
+        LOGGER.warning("Data source registry must contain a sources mapping of source records.")
+        return None
+    return sources
 
 
 def _display_path(raw_path: str) -> str:
@@ -65,34 +84,30 @@ def _render_legend() -> None:
             ui.AeroInsightCard(title, kind, detail, accent=accent)
 
 
-def _render_sources_table() -> None:
+def _render_sources_table(sources: dict[str, dict[str, Any]] | None) -> None:
     ui.section("Documented Data Sources")
-    rows = [
-        {
-            "ID": "nasa_cmapss_fd001",
-            "Title": "NASA C-MAPSS FD001 Turbofan Degradation (simulated)",
-            "Type": "NASA simulated benchmark",
-            "Used by": "EDA, RUL, Anomaly",
-        },
-        {
-            "ID": "synthetic_mro_v1",
-            "Title": "Synthetic Weekly Maintenance Demand",
-            "Type": "Synthetic (seed=42)",
-            "Used by": "Forecasting, Inventory",
-        },
-        {
-            "ID": "synthetic_inventory_v1",
-            "Title": "Synthetic Inventory Part Master (150 parts)",
-            "Type": "Synthetic (seed=42)",
-            "Used by": "Inventory, Financial",
-        },
-        {
-            "ID": "synthetic_financial_v1",
-            "Title": "Synthetic MRO Cost Parameters",
-            "Type": "Synthetic (seed=42)",
-            "Used by": "Financial",
-        },
-    ]
+    if sources is None:
+        st.warning("The source registry is unavailable; source details cannot be displayed.")
+        return
+    if not sources:
+        st.info("No data sources are registered.")
+        return
+    rows = []
+    for source_id, source in sources.items():
+        used_by = source.get("used_by") or []
+        rows.append(
+            {
+                "ID": source_id,
+                "Title": source.get("title", "—"),
+                "Publisher": source.get("publisher", "—"),
+                "Type": source.get("type", "—"),
+                "Status": source.get("status", "—"),
+                "Used by": ", ".join(str(item) for item in used_by)
+                if isinstance(used_by, list)
+                else str(used_by),
+                "Local path": source.get("local_path") or "—",
+            }
+        )
     ui.data_table(rows)
     if DATA_SOURCES_MD.exists():
         st.caption("Full onboarding detail (checksums, citations, schemas): docs/DATA_SOURCES.md")
@@ -269,6 +284,7 @@ def render() -> None:
         source_kinds=["mixed"],
         status="Dataset status: Mixed sources",
     )
+    source_catalog = _load_source_catalog()
     model_status = dl.model_artifact_status()
     present = sum(1 for artifact in model_status.values() if artifact.get("exists"))
     report_paths = [
@@ -282,7 +298,17 @@ def render() -> None:
     present_reports = sum(path.exists() for path in report_paths)
     summary = st.columns(3)
     with summary[0]:
-        st.metric("Documented sources", "4", "NASA simulation + synthetic data")
+        source_count = str(len(source_catalog)) if source_catalog is not None else "Unavailable"
+        active_count = (
+            sum(source.get("status") == "active" for source in source_catalog.values())
+            if source_catalog is not None
+            else 0
+        )
+        st.metric(
+            "Registered data sources",
+            source_count,
+            f"{active_count} active" if source_catalog is not None else "Registry unavailable",
+        )
     with summary[1]:
         st.metric(
             "Saved model artifacts",
@@ -296,7 +322,7 @@ def render() -> None:
         ["Source catalog", "Artifact registry", "Reproducibility"]
     )
     with source_tab:
-        _render_sources_table()
+        _render_sources_table(source_catalog)
         with st.expander("Source definitions and scope", expanded=False):
             _render_legend()
             _render_sources_md()

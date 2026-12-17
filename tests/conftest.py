@@ -136,7 +136,6 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
                 "test_explainer_matches_model",
                 "test_artifact_card_result_order_match",
                 "test_reconstruction_matches_artifact_order",
-                "test_reconstruction_matches_card_feature_config",
                 "test_global_consistency_passed",
                 "test_local_base_plus_shap_equals_prediction",
                 "test_global_importance_sorted_and_finite",
@@ -404,6 +403,28 @@ def synthetic_rul_data() -> pd.DataFrame:
             "rul": [3, 3],  # cycles remaining after truncation
         }
     )
+
+
+@pytest.fixture
+def synthetic_fd001_split_loader(
+    monkeypatch: pytest.MonkeyPatch,
+    synthetic_train_data: pd.DataFrame,
+    synthetic_test_data: pd.DataFrame,
+) -> None:
+    """Provide deterministic raw-split equivalents to dashboard AppTests only."""
+    from dashboard import data_loader as dl
+
+    splits = {
+        "train": synthetic_train_data,
+        "test": synthetic_test_data,
+    }
+
+    def load_split(split: str) -> pd.DataFrame:
+        if split not in splits:
+            raise ValueError(f"Unsupported FD001 split: {split}")
+        return splits[split].copy(deep=True)
+
+    monkeypatch.setattr(dl, "load_fd001_split", load_split)
 
 
 @pytest.fixture(scope="function")

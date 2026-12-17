@@ -314,11 +314,24 @@ _CSS = f"""
 [data-testid="stDataFrame"] {{
   border: 1px solid {BORDER}; border-radius: 0.5rem; overflow: hidden;
 }}
+[data-testid="stMain"] {{
+  overflow-x: hidden;
+}}
+[data-testid="stHorizontalBlock"] {{
+  flex-wrap: wrap;
+}}
+[data-testid="stDataFrame"] [data-testid="stElementContainer"],
+[data-testid="stTable"] {{
+  overflow-x: auto;
+}}
 [data-testid="stTabs"] [data-baseweb="tab-list"] {{
   gap: 0.35rem; border-bottom: 1px solid {BORDER};
+  overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: thin;
 }}
 [data-testid="stTabs"] [data-baseweb="tab"] {{
   min-height: 2.35rem; padding: 0.45rem 0.72rem; color: {SECONDARY_TEXT};
+  flex: 0 0 auto;
 }}
 [data-testid="stTabs"] [aria-selected="true"] {{
   color: {PRIMARY_TEXT}; border-bottom-color: {CYAN};
@@ -342,14 +355,37 @@ p, li {{ line-height: 1.5; }}
 
 @media (max-width: 1050px) {{
   [data-testid="stSidebar"] {{ min-width: 15.75rem !important; max-width: 15.75rem !important; }}
+  [data-testid="stHorizontalBlock"] [data-testid="stColumn"] {{
+    flex: 1 1 calc(50% - 0.82rem) !important;
+    min-width: min(18rem, 100%) !important;
+  }}
   .aero-page-header {{ flex-direction: column; }}
   .aero-page-header-sources {{ justify-content: flex-start; }}
 }}
 @media (max-width: 650px) {{
   .aero-topbar {{ align-items: flex-start; flex-direction: column; }}
   .aero-topbar-meta {{ justify-content: flex-start; }}
-  [data-testid="stMainBlockContainer"] {{ padding-left: 1rem; padding-right: 1rem; }}
+  [data-testid="stSidebar"] {{ min-width: 15rem !important; max-width: 15rem !important; }}
+  [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] {{
+    min-height: 2.75rem; padding: 0.58rem;
+  }}
+  [data-testid="stMainBlockContainer"] {{ padding-left: 0.75rem; padding-right: 0.75rem; }}
+  [data-testid="stHorizontalBlock"] [data-testid="stColumn"] {{
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 100% !important;
+  }}
+  [data-testid="stDownloadButton"] button,
+  [data-testid="stButton"] button,
+  [data-baseweb="select"] {{ min-height: 2.75rem; }}
+  [data-testid="stTabs"] [data-baseweb="tab"] {{
+    min-height: 2.75rem; padding: 0.55rem 0.68rem;
+  }}
   .aero-kpi-value {{ font-size: 1.22rem; }}
+  .aero-kpi-card {{ min-height: 4.8rem; }}
+  .aero-page-header-sources {{ width: 100%; }}
+  .aero-source-badge {{ max-width: 100%; white-space: normal; }}
 }}
 </style>
 """

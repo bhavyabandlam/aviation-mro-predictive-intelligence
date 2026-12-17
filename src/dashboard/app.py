@@ -56,7 +56,7 @@ def main() -> None:
     st.set_page_config(
         page_title="Aviation MRO Predictive Intelligence",
         layout="wide",
-        initial_sidebar_state="expanded",
+        initial_sidebar_state="auto",
     )
     apply_theme()
     AeroSidebar()

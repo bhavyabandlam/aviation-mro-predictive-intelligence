@@ -15,6 +15,8 @@ No SHAP values are computed in the dashboard and none are fabricated.
 
 from __future__ import annotations
 
+import json
+import math
 from typing import Any
 
 import pandas as pd
@@ -23,6 +25,74 @@ import streamlit as st
 from dashboard import charts
 from dashboard import components as ui
 from dashboard import data_loader as dl
+
+SOURCE_LINEAGE = "NASA C-MAPSS FD001 (simulated benchmark)"
+
+
+def _explanation_lineage(expl: dict[str, Any], selection: str) -> str:
+    """Describe the saved source/model and the selected export scope."""
+    parts = [SOURCE_LINEAGE]
+    for key, label in (
+        ("model_version", "model_version"),
+        ("model_algorithm", "model_algorithm"),
+    ):
+        value = expl.get(key)
+        if value is not None:
+            parts.append(f"{label}={value}")
+    fingerprint = expl.get("dataset_fingerprint")
+    if fingerprint is not None:
+        parts.append(f"dataset_fingerprint={json.dumps(fingerprint, sort_keys=True)}")
+    parts.append(selection)
+    return "; ".join(parts)
+
+
+def _with_explanation_metadata(frame: pd.DataFrame, expl: dict[str, Any]) -> pd.DataFrame:
+    """Add available provenance fields to an export without inventing metadata."""
+    result = frame.copy()
+    result["Source"] = SOURCE_LINEAGE
+    for column, key in (
+        ("Model version", "model_version"),
+        ("Model algorithm", "model_algorithm"),
+    ):
+        if expl.get(key) is not None:
+            result[column] = expl[key]
+    fingerprint = expl.get("dataset_fingerprint")
+    if fingerprint is not None:
+        result["Dataset fingerprint"] = json.dumps(fingerprint, sort_keys=True)
+    return result
+
+
+def _metric_value(model: dict[str, Any], key: str) -> float | None:
+    value = model.get(key)
+    if not isinstance(value, (int, float)) or not math.isfinite(value):
+        return None
+    return round(float(value), 3)
+
+
+def _bar_figure(
+    title: str,
+    labels: list[str],
+    values: list[float],
+    value_label: str,
+    horizontal: bool = True,
+) -> Any:
+    """Build a PNG-exportable chart from already-saved application values."""
+    from matplotlib.figure import Figure
+
+    fig = Figure(figsize=(10, max(3, len(labels) * 0.35)))
+    axis = fig.subplots()
+    if horizontal:
+        axis.barh(labels, values)
+        axis.set_xlabel(value_label)
+        axis.set_ylabel("Feature")
+    else:
+        axis.bar(labels, values)
+        axis.set_xlabel("Model")
+        axis.set_ylabel(value_label)
+        axis.tick_params(axis="x", labelrotation=25)
+    axis.set_title(title)
+    fig.tight_layout()
+    return fig
 
 
 def _render_methodology(expl: dict[str, Any]) -> None:
@@ -101,30 +171,62 @@ def _render_model_evaluation(card: dict[str, Any] | None) -> None:
             {
                 "Model": ui.fmt_model_name(model.get("name", "")),
                 "Type": model.get("model_type", "—"),
-                "Validation MAE (cycles)": round(model.get("val_mae", 0.0), 3),
-                "Validation RMSE (cycles)": round(model.get("val_rmse", 0.0), 3),
-                "Validation R²": round(model.get("val_r2", 0.0), 3),
+                "Validation MAE (cycles)": _metric_value(model, "val_mae"),
+                "Validation RMSE (cycles)": _metric_value(model, "val_rmse"),
+                "Validation R²": _metric_value(model, "val_r2"),
             }
             for model in comparison
         ]
-        ui.AeroChartPanel(
-            title=f"Candidate models · {selected_metric}",
-            description="Select a saved validation metric for model comparison.",
-            render_fn=lambda d: charts.render(
-                charts.bar_chart(
-                    f"Candidate models · {selected_metric}",
-                    d["Model"].tolist(),
-                    [float(model.get(metric_key, 0.0)) for model in comparison],
-                    x_title="Model",
-                    y_title=axis_title,
-                    color=color,
-                    height=300,
-                )
+        chart_models = [
+            (str(row["Model"]), metric)
+            for row, model in zip(rows, comparison, strict=True)
+            if (metric := _metric_value(model, metric_key)) is not None
+        ]
+        export_frame = pd.DataFrame(rows)
+        export_frame["Source"] = SOURCE_LINEAGE
+        ui.export_section(
+            {"validation_model_metrics": export_frame},
+            "explainability_validation_model_metrics",
+            source_lineage=(
+                f"{SOURCE_LINEAGE}; saved validation model comparison; metric={selected_metric}"
             ),
-            df=pd.DataFrame(rows),
-            caption="Model comparison uses the validation split; test metrics above are held out.",
-            show_table=False,
+            label="Export validation model metrics (CSV + HTML)",
         )
+        if chart_models:
+            ui.AeroChartPanel(
+                title=f"Candidate models · {selected_metric}",
+                description="Select a saved validation metric for model comparison.",
+                render_fn=lambda _data: charts.render(
+                    charts.bar_chart(
+                        f"Candidate models · {selected_metric}",
+                        [model_name for model_name, _ in chart_models],
+                        [metric for _, metric in chart_models],
+                        x_title="Model",
+                        y_title=axis_title,
+                        color=color,
+                        height=300,
+                    )
+                ),
+                df=pd.DataFrame(rows),
+                caption=(
+                    "Model comparison uses the validation split; test metrics above are held out."
+                ),
+                show_table=False,
+            )
+            ui.png_export_button(
+                _bar_figure(
+                    f"Candidate models · {selected_metric}",
+                    [model_name for model_name, _ in chart_models],
+                    [metric for _, metric in chart_models],
+                    axis_title,
+                    horizontal=False,
+                ),
+                f"explainability_model_comparison_{metric_key}.png",
+                label="Export model comparison PNG",
+            )
+        else:
+            st.info(f"No {selected_metric} values are available to chart.")
+            ui.data_table(rows)
         with st.expander("Validation model metrics", expanded=False):
             ui.data_table(rows)
 
@@ -157,6 +259,31 @@ def _render_global(expl: dict[str, Any]) -> None:
                 height=360,
             )
         ),
+    )
+    export_rows = [
+        {
+            "Rank": item["rank"],
+            "Feature": item["feature"],
+            "Mean |SHAP|": item["mean_abs_shap"],
+        }
+        for item in top
+    ]
+    export_frame = _with_explanation_metadata(pd.DataFrame(export_rows), expl)
+    ui.export_section(
+        {"global_importance": export_frame},
+        "explainability_global_importance",
+        source_lineage=_explanation_lineage(expl, f"top {count} features"),
+        label="Export global importance (CSV + HTML)",
+    )
+    ui.png_export_button(
+        _bar_figure(
+            "Global feature importance (mean |SHAP|)",
+            [str(item["feature"]) for item in top][::-1],
+            [float(item["mean_abs_shap"]) for item in top][::-1],
+            "Mean |SHAP|",
+        ),
+        "explainability_global_importance.png",
+        label="Export global importance PNG",
     )
     with st.expander("Global feature-importance values", expanded=False):
         ui.data_table(
@@ -210,6 +337,8 @@ def _render_local(expl: dict[str, Any]) -> None:
             ),
         )
         with st.expander("Feature values and contributions", expanded=False):
+            scaled_values = le.get("feature_values_scaled") or {}
+            raw_values = le.get("feature_values_raw") or {}
             ui.data_table(
                 [
                     {
@@ -218,14 +347,57 @@ def _render_local(expl: dict[str, Any]) -> None:
                         "Effect": (
                             "Increases RUL (+)" if t["shap_value"] >= 0 else "Decreases RUL (-)"
                         ),
-                        "Scaled value": round(
-                            le["feature_values_scaled"].get(t["feature"], 0.0), 4
-                        ),
-                        "Raw value": round(le["feature_values_raw"].get(t["feature"], 0.0), 4),
+                        "Scaled value": round(scaled_values[t["feature"]], 4)
+                        if t["feature"] in scaled_values
+                        else None,
+                        "Raw value": round(raw_values[t["feature"]], 4)
+                        if t["feature"] in raw_values
+                        else None,
                     }
                     for t in top
                 ]
             )
+        export_rows = []
+        for contribution in top:
+            feature = contribution["feature"]
+            row = {
+                "Engine ID": le["unit_id"],
+                "Cycle": le["cycle"],
+                "Prediction (cycles)": le["prediction"],
+                "Base value (cycles)": le["base_value"],
+                "Absolute error (cycles)": le["absolute_error"],
+                "Feature": feature,
+                "SHAP value": contribution["shap_value"],
+                "Effect": (
+                    "Increases RUL (+)" if contribution["shap_value"] >= 0 else "Decreases RUL (-)"
+                ),
+                "Additivity check error": le["consistency_max_abs_error"],
+            }
+            if feature in scaled_values:
+                row["Scaled feature value"] = scaled_values[feature]
+            if feature in raw_values:
+                row["Raw feature value"] = raw_values[feature]
+            export_rows.append(row)
+        export_frame = _with_explanation_metadata(pd.DataFrame(export_rows), expl)
+        ui.export_section(
+            {"local_explanation": export_frame},
+            "explainability_local_explanation",
+            source_lineage=_explanation_lineage(
+                expl,
+                f"engine={le['unit_id']}; cycle={le['cycle']}; top {count} contributions",
+            ),
+            label="Export selected explanation (CSV + HTML)",
+        )
+        ui.png_export_button(
+            _bar_figure(
+                f"SHAP contributions · Engine {le['unit_id']} · cycle {le['cycle']}",
+                [str(item["feature"]) for item in top][::-1],
+                [float(item["shap_value"]) for item in top][::-1],
+                "SHAP value",
+            ),
+            f"explainability_engine_{le['unit_id']}_contributions.png",
+            label="Export selected explanation PNG",
+        )
         st.caption(
             f"Additivity check error: {le['consistency_max_abs_error']:.2e} · "
             "saved local explanation"

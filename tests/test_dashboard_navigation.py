@@ -94,6 +94,7 @@ class TestDashboardNavigation:
 
         source = inspect.getsource(app_module)
         assert "st.navigation" in source
+        assert 'initial_sidebar_state="auto"' in source
 
     def test_sidebar_navigation_uses_full_custom_page_links(self) -> None:
         """Page links are rendered after branding so full labels can wrap."""

@@ -81,7 +81,7 @@ class TestFeatureAlignment:
         # The reconstruction pipeline must yield the exact trained feature order.
         assert reconstruction["feature_cols"] == artifact.feature_names
 
-    def test_reconstruction_matches_card_feature_config(self, artifact, card) -> None:
+    def test_reconstruction_matches_card_feature_config(self, card) -> None:
         # FeatureConfig rebuilt from the model card must match the saved model's
         # feature space (no lagged features unless explicitly stored in the card).
         from aviation_mro.features.rul_features import FeatureConfig

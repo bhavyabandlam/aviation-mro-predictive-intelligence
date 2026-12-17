@@ -139,7 +139,7 @@ class TestStreamlitSmoke:
         at.run()
         assert not at.exception, f"app raised: {at.exception}"
 
-    def test_each_page_renders_via_navigation(self) -> None:
+    def test_each_page_renders_via_navigation(self, synthetic_fd001_split_loader: None) -> None:
         """Render every view in a real Streamlit script context via AppTest.
 
         ``st.navigation`` registers callable pages that ``AppTest.switch_page``

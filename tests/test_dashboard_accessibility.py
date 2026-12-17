@@ -385,7 +385,9 @@ class TestAccessibilityMessages:
 class TestEdaPresentation:
     """Keep the saved EDA findings present in the redesigned presentation."""
 
-    def test_sensor_categories_and_findings_remain_visible(self) -> None:
+    def test_sensor_categories_and_findings_remain_visible(
+        self, synthetic_fd001_split_loader: None
+    ) -> None:
         from html import escape
 
         from streamlit.testing.v1 import AppTest

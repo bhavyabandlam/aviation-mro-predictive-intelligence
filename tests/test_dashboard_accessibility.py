@@ -447,6 +447,18 @@ class TestEdaPresentation:
         )
 
 
+class TestResponsivePresentation:
+    """Regression checks for the shared responsive dashboard shell."""
+
+    def test_theme_contains_mobile_and_tablet_layout_rules(self) -> None:
+        from dashboard.theme import _CSS
+
+        assert "@media (max-width: 1050px)" in _CSS
+        assert "@media (max-width: 650px)" in _CSS
+        assert "flex: 1 1 100% !important" in _CSS
+        assert "overflow-x: auto" in _CSS
+
+
 class TestAccessibilitySourceBadges:
     """Tests that source badges convey meaning through text, not just colour."""
 

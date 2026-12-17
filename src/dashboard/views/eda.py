@@ -362,6 +362,14 @@ def _render_correlation_heatmap(report: dict[str, Any]) -> None:
     )
 
 
+def _render_missing_raw_data_error() -> None:
+    st.error("Raw NASA FD001 data is unavailable; interactive sensor exploration cannot continue.")
+    st.caption(
+        "Provide the local data/raw/fd001/train_FD001.txt and "
+        "data/raw/fd001/test_FD001.txt files. Synthetic data is not substituted."
+    )
+
+
 def _render_interactive_explorer(report: dict[str, Any]) -> None:
     """Explore observed FD001 sensor distributions and cycle-level means."""
     ui.section("Sensor exploration")
@@ -381,8 +389,12 @@ def _render_interactive_explorer(report: dict[str, Any]) -> None:
     corr = (report.get("correlation_results", {}) or {}).get(sensor)
     norm = (report.get("normality_results", {}) or {}).get(sensor)
     if analysis == "Train/test distribution":
-        train = dl.load_fd001_split("train")
-        test = dl.load_fd001_split("test")
+        try:
+            train = dl.load_fd001_split("train")
+            test = dl.load_fd001_split("test")
+        except FileNotFoundError:
+            _render_missing_raw_data_error()
+            return
         ui.AeroChartPanel(
             title=f"{sensor} observed distribution",
             description="Observed raw readings across the train and test splits.",
@@ -403,12 +415,12 @@ def _render_interactive_explorer(report: dict[str, Any]) -> None:
         )
     else:
         split = st.selectbox("Dataset split", ["Train", "Test"], key="eda_cycle_split")
-        observed = dl.load_fd001_split(split.lower())
-        cycle_means = (
-            observed.groupby("cycle")[sensor]
-            .mean()
-            .reset_index(name="Mean sensor value")
-        )
+        try:
+            observed = dl.load_fd001_split(split.lower())
+        except FileNotFoundError:
+            _render_missing_raw_data_error()
+            return
+        cycle_means = observed.groupby("cycle")[sensor].mean().reset_index(name="Mean sensor value")
         ui.AeroChartPanel(
             title=f"{sensor} mean by cycle · {split}",
             description="Mean observed sensor value across engines at each cycle.",

@@ -6,6 +6,8 @@ readable charts.
 
 from __future__ import annotations
 
+import pytest
+
 from dashboard.components import accessible_bar_chart, accessible_line_chart, chart_with_description
 
 
@@ -419,6 +421,30 @@ class TestEdaPresentation:
             for sensor in report.get(key, []) or []:
                 assert sensor in rendered
         assert "sensor_2, sensor_3" not in rendered
+
+    @pytest.mark.parametrize("analysis", ["Train/test distribution", "Mean by cycle"])
+    def test_missing_raw_data_shows_error_without_raising(self, monkeypatch, analysis) -> None:
+        from streamlit.testing.v1 import AppTest
+
+        from dashboard import data_loader as dl
+
+        def missing_split(_split: str):
+            raise FileNotFoundError("raw FD001 split is unavailable")
+
+        monkeypatch.setattr(dl, "load_fd001_split", missing_split)
+        at = AppTest.from_string(
+            "from dashboard.views.eda import render\nrender()",
+            default_timeout=120,
+        )
+        at.run()
+        if analysis == "Mean by cycle":
+            at.radio(key="eda_analysis").set_value(analysis)
+            at.run()
+
+        assert not at.exception, f"EDA view raised: {at.exception}"
+        assert any(
+            "Raw NASA FD001 data is unavailable" in str(element.value) for element in at.error
+        )
 
 
 class TestAccessibilitySourceBadges:

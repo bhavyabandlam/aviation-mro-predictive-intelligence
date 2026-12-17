@@ -165,8 +165,7 @@ def _render_demand_chart(target_column: str) -> None:
     if isinstance(selected_dates, tuple) and len(selected_dates) == 2:
         start_date, end_date = selected_dates
         sub = sub[
-            (sub["date"] >= pd.Timestamp(start_date))
-            & (sub["date"] <= pd.Timestamp(end_date))
+            (sub["date"] >= pd.Timestamp(start_date)) & (sub["date"] <= pd.Timestamp(end_date))
         ]
     else:
         ui.AeroEmptyState("Select both a start and end date to display this series.")
@@ -287,14 +286,26 @@ def render() -> None:
     with method_tab:
         ui.AeroMetadataGrid(
             [
-                {"label": "Forecast horizon", "value": res.get("forecast_horizon", "—"),
-                 "detail": "Weeks"},
-                {"label": "Test window", "value": split.get("test_weeks", "—"),
-                 "detail": "Weekly index in the backtest"},
-                {"label": "Validation window", "value": split.get("validation_weeks", "—"),
-                 "detail": "Weekly index in the backtest"},
-                {"label": "Selected period", "value": res.get("selected_seasonal_period", "—"),
-                 "detail": "Seasonal-naive weeks"},
+                {
+                    "label": "Forecast horizon",
+                    "value": res.get("forecast_horizon", "—"),
+                    "detail": "Weeks",
+                },
+                {
+                    "label": "Test window",
+                    "value": split.get("test_weeks", "—"),
+                    "detail": "Weekly index in the backtest",
+                },
+                {
+                    "label": "Validation window",
+                    "value": split.get("validation_weeks", "—"),
+                    "detail": "Weekly index in the backtest",
+                },
+                {
+                    "label": "Selected period",
+                    "value": res.get("selected_seasonal_period", "—"),
+                    "detail": "Seasonal-naive weeks",
+                },
             ],
             columns=4,
         )

@@ -564,8 +564,7 @@ def render() -> None:
             text = str(finding)
             if text.startswith("Constant sensors (zero variance):"):
                 text = (
-                    "Constant sensors have zero variance; "
-                    "full channel list is in Sensor Analysis."
+                    "Constant sensors have zero variance; full channel list is in Sensor Analysis."
                 )
             elif text.startswith("Informative sensors showing degradation trends:"):
                 text = (

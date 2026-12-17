@@ -266,15 +266,22 @@ def render() -> None:
         val = card.get("val_flagged_summary", {}) or {}
         ui.AeroMetadataGrid(
             [
-                {"label": "Train Contamination (fraction)", "value": ui.fmt_num(
-                    card.get("default_contamination", 0.0), 4
-                ), "detail": "Saved training fraction"},
-                {"label": "Val Anomaly Rate (%)", "value": ui.fmt_pct(
-                    (val.get("anomaly_rate") or 0) * 100, 2
-                ), "detail": f"{val.get('n_flagged', 0)} flagged observations"},
-                {"label": "Model card freshness", "value": dl.artefact_freshness(
-                    dl.REPORTS_DIR / "anomaly_model_card.json"
-                ) or "Unknown", "detail": "Saved report modification time · UTC"},
+                {
+                    "label": "Train Contamination (fraction)",
+                    "value": ui.fmt_num(card.get("default_contamination", 0.0), 4),
+                    "detail": "Saved training fraction",
+                },
+                {
+                    "label": "Val Anomaly Rate (%)",
+                    "value": ui.fmt_pct((val.get("anomaly_rate") or 0) * 100, 2),
+                    "detail": f"{val.get('n_flagged', 0)} flagged observations",
+                },
+                {
+                    "label": "Model card freshness",
+                    "value": dl.artefact_freshness(dl.REPORTS_DIR / "anomaly_model_card.json")
+                    or "Unknown",
+                    "detail": "Saved report modification time · UTC",
+                },
             ],
             columns=3,
         )

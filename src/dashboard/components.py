@@ -780,8 +780,7 @@ def AeroSensorGroup(title: str, items: list[str], accent: str = CYAN) -> None:
     """Render sensor names as wrapped, accessible chips."""
     accent_css = accent if accent.startswith("#") else CYAN
     chips = "".join(
-        f'<span class="aero-sensor-chip" role="listitem">{escape(name)}</span>'
-        for name in items
+        f'<span class="aero-sensor-chip" role="listitem">{escape(name)}</span>' for name in items
     )
     content = (
         f'<div class="aero-sensor-chip-list" role="list">{chips}</div>'
@@ -803,7 +802,7 @@ def AeroQualityCheck(text: str) -> None:
     st.markdown(
         '<div class="aero-quality-check"><span class="aero-quality-mark" '
         'aria-hidden="true">✓</span>'
-        f'<span>{escape(text)}</span></div>',
+        f"<span>{escape(text)}</span></div>",
         unsafe_allow_html=True,
     )
 

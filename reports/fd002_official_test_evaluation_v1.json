@@ -1,0 +1,14 @@
+{
+  "abs_error_max": 98.84201606848205,
+  "abs_error_median": 11.481765819327535,
+  "bias": -7.089401686015406,
+  "dataset": "NASA C-MAPSS FD002 official test (final-cycle targets, SRS 5.4)",
+  "mae": 19.516841343425668,
+  "methodology": "One prediction per test engine at its final observed cycle (causal features over the full test trajectory, frozen CP1/CP2 preprocessing); target is the supplied official RUL label. Evaluated exactly once after selection/freezing.",
+  "n_test_engines": 259,
+  "note": "predictions are on the capped-RUL training scale (cap 125)",
+  "r2": 0.7182962342545395,
+  "rmse": 28.543510610182878,
+  "rul_cap": 125,
+  "selected_model": "HistGradientBoosting"
+}

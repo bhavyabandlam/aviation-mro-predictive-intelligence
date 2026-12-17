@@ -1,0 +1,22 @@
+sensor,n_train,n_test,statistic_D,p_value,p_adj_holm,significant,significant_corrected,effect_size_D,interpretation,analysis_type
+sensor_01,53759,33991,0.001821095402033679,0.9999998066461991,1.0,False,False,0.001821095402033679,exploratory KS shift; read D (effect size) alongside p,exploratory
+sensor_02,53759,33991,0.029011902169945147,1.1637728381591192e-15,1.745659257238679e-14,True,True,0.029011902169945147,exploratory KS shift; read D (effect size) alongside p,exploratory
+sensor_03,53759,33991,0.027794567297235062,2.0770746087406733e-14,2.907904452236943e-13,True,True,0.027794567297235062,exploratory KS shift; read D (effect size) alongside p,exploratory
+sensor_04,53759,33991,0.054067608151477486,2.3781096354149763e-53,4.756219270829952e-52,True,True,0.054067608151477486,exploratory KS shift; read D (effect size) alongside p,exploratory
+sensor_05,53759,33991,0.001821095402033679,0.9999998066461991,1.0,False,False,0.001821095402033679,exploratory KS shift; read D (effect size) alongside p,exploratory
+sensor_06,53759,33991,0.02056358404526093,4.425287753841059e-08,3.8957129497134387e-07,True,True,0.02056358404526093,exploratory KS shift; read D (effect size) alongside p,exploratory
+sensor_07,53759,33991,0.023387687581871597,2.509516843160446e-10,2.7604685274764903e-09,True,True,0.023387687581871597,exploratory KS shift; read D (effect size) alongside p,exploratory
+sensor_08,53759,33991,0.024933507496892826,1.1162063192803805e-11,1.3394475831364566e-10,True,True,0.024933507496892826,exploratory KS shift; read D (effect size) alongside p,exploratory
+sensor_09,53759,33991,0.027661891185647824,2.822395366869078e-14,3.6691139769298014e-13,True,True,0.027661891185647824,exploratory KS shift; read D (effect size) alongside p,exploratory
+sensor_10,53759,33991,0.012527035674572362,0.0028768977971647437,0.014384488985823719,True,True,0.012527035674572362,exploratory KS shift; read D (effect size) alongside p,exploratory
+sensor_11,53759,33991,0.05404439385422899,2.6405366969656237e-53,5.017019724234685e-52,True,True,0.05404439385422899,exploratory KS shift; read D (effect size) alongside p,exploratory
+sensor_12,53759,33991,0.02335668976388361,2.665713596249302e-10,2.7604685274764903e-09,True,True,0.02335668976388361,exploratory KS shift; read D (effect size) alongside p,exploratory
+sensor_13,53759,33991,0.09573378409551814,1.4608102639437697e-166,3.0677015542819162e-165,True,True,0.09573378409551814,exploratory KS shift; read D (effect size) alongside p,exploratory
+sensor_14,53759,33991,0.03332305273422198,1.591513431994119e-20,2.7055728343900026e-19,True,True,0.03332305273422198,exploratory KS shift; read D (effect size) alongside p,exploratory
+sensor_15,53759,33991,0.04044647695619341,4.888898283891377e-30,8.800016911004479e-29,True,True,0.04044647695619341,exploratory KS shift; read D (effect size) alongside p,exploratory
+sensor_16,53759,33991,0.01848291317917017,1.3069501521557697e-06,7.841700912934618e-06,True,True,0.01848291317917017,exploratory KS shift; read D (effect size) alongside p,exploratory
+sensor_17,53759,33991,0.030151237113349993,7.012278899545249e-17,1.1219646239272398e-15,True,True,0.030151237113349993,exploratory KS shift; read D (effect size) alongside p,exploratory
+sensor_18,53759,33991,0.001821095402033679,0.9999998066461991,1.0,False,False,0.001821095402033679,exploratory KS shift; read D (effect size) alongside p,exploratory
+sensor_19,53759,33991,0.000516112602364005,1.0,1.0,False,False,0.000516112602364005,exploratory KS shift; read D (effect size) alongside p,exploratory
+sensor_20,53759,33991,0.020506558523561647,4.8789602231783705e-08,3.8957129497134387e-07,True,True,0.020506558523561647,exploratory KS shift; read D (effect size) alongside p,exploratory
+sensor_21,53759,33991,0.020576473945246643,4.328569944126043e-08,3.8957129497134387e-07,True,True,0.020576473945246643,exploratory KS shift; read D (effect size) alongside p,exploratory

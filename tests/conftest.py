@@ -71,6 +71,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     rul_model = (models_dir / "baseline_rul_model_v2.pkl").exists() or (
         models_dir / "baseline_rul_model.pkl"
     ).exists()
+    fd002_cp2_model = (models_dir / "fd002_rul_cp2_selected_v1.pkl").exists()
     any_model_pkl = models_dir.exists() and any(models_dir.glob("*.pkl"))
 
     fd002_raw_reason = "requires local NASA FD002 raw data (gitignored); provision data/raw/fd002"
@@ -86,6 +87,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         "python -m aviation_mro.analytics.inventory.data_prep"
     )
     rul_model_reason = "requires trained RUL model artefact under models/ (gitignored)"
+    fd002_cp2_model_reason = "requires FD002 CP2 selected model artefact under models/ (gitignored)"
     fd001_raw_reason = "requires local NASA FD001 raw data (gitignored); provision data/raw/fd001"
 
     for item in items:
@@ -144,6 +146,12 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
             and not rul_model
         ):
             item.add_marker(pytest.mark.skip(reason=rul_model_reason))
+        elif (
+            filename == "test_fd002_explainability.py"
+            and item.name != "test_shap_available_and_version"
+            and not fd002_cp2_model
+        ):
+            item.add_marker(pytest.mark.skip(reason=fd002_cp2_model_reason))
         elif (
             filename == "test_baseline.py"
             and item.name == "test_dataset_fingerprint_returns_dict"
@@ -429,3 +437,33 @@ def feature_config() -> FeatureConfig:
         rul_cap=125,
         random_seed=42,
     )
+
+
+@pytest.fixture(autouse=True)
+def synthetic_fd001_dashboard_splits(
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> None:
+    """Keep dashboard EDA smoke tests independent of gitignored NASA files."""
+    if request.node.name not in {
+        "test_each_page_renders_via_navigation",
+        "test_sensor_categories_and_findings_remain_visible",
+    }:
+        return
+
+    from dashboard import data_loader
+
+    random_state = np.random.get_state()
+    try:
+        splits = {
+            "train": request.getfixturevalue("synthetic_train_data"),
+            "test": request.getfixturevalue("synthetic_test_data"),
+        }
+    finally:
+        np.random.set_state(random_state)
+
+    def load_synthetic_split(split: str) -> pd.DataFrame:
+        if split not in splits:
+            raise ValueError(f"Unsupported FD001 split: {split}")
+        return splits[split].copy()
+
+    monkeypatch.setattr(data_loader, "load_fd001_split", load_synthetic_split, raising=False)

@@ -57,6 +57,21 @@ Data engineering pipeline for NASA FD002 (six operating conditions):
 | Persistence | `src/aviation_mro/persistence/fd002_parquet.py` — versioned Parquet with atomic publication |
 | CLI | `src/profile_fd002.py` — dataset profiling |
 
+### FD002 Phase 2 — EDA and Statistics (Implemented)
+
+Project Phase 2 per `docs/SRS.md` (FR-03/FR-04): exploratory analysis of raw
+FD002 sensor values, operating conditions, correlations, degradation trends
+and assumption-gated hypothesis tests. (FD002 predictive modelling is a
+later dataset milestone, not project Phase 2 — see Future Roadmap.)
+
+| Component | Implementation |
+|-----------|----------------|
+| EDA module | `src/aviation_mro/analytics/fd002_eda.py` — profiling, descriptives, quality, IQR outliers, correlations, per-engine trends, hypothesis tests (Holm-corrected, effect sizes) |
+| Runner | `scripts/run_fd002_eda.py` — `reports/eda_fd002/` JSON/Markdown/CSV reports + 8 charts, seed 42 |
+| Notebook | `notebooks/02_eda_fd002.ipynb` — executed companion calling the EDA module |
+| Documentation | `docs/EDA_FD002.md`, `reports/eda_fd002/EDA_FD002_REPORT.md` |
+| Tests | `tests/test_fd002_eda.py` — 35 tests (module + runner smoke/reproducibility) |
+
 **FD002 Dataset Dimensions:**
 - Train: 53,759 rows × 133 columns (260 engines, full run-to-failure)
 - Test: 33,991 rows × 132 columns (259 engines, truncated)
@@ -322,7 +337,7 @@ Methodology, validation and regeneration: `docs/EXPLAINABILITY.md`.
 
 ## Future Roadmap
 
-1. **FD002 Phase 2** — Predictive modeling (RUL regression on condition-normalized features)
+1. **FD002 predictive modelling (dataset milestone after project Phase 2)** — RUL regression on condition-normalized features. Project Phase 2 itself is EDA and statistics (implemented, see above), per `docs/SRS.md`; this roadmap item is not Phase 2.
 2. **FD003/FD004** — Additional operating conditions and fault modes
 3. **Model comparison** — FD001 vs FD002 performance benchmarking
 4. **Dashboard integration** — FD002 views in Streamlit (condition clusters, normalization diagnostics)
@@ -339,6 +354,7 @@ Methodology, validation and regeneration: `docs/EXPLAINABILITY.md`.
 - `docs/TECHNICAL_REPORT.md` — technical explanation of every implemented component
 - `docs/BEGINNERS_GUIDE.md` — beginner-friendly, step-by-step implementation manual
 - `docs/DATA_SOURCES.md` — data provenance
+- `docs/EDA_FD002.md` — FD002 EDA and statistics (Phase 2) findings
 - `docs/EXPLAINABILITY.md` — SHAP methodology
 - `docs/PROFILING_FD001.md` — FD001 profiling
 

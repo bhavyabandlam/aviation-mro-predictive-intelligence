@@ -8,6 +8,17 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+### Added
+
+- FD002 Phase 2 (EDA and statistics, per `docs/SRS.md`): reusable EDA module
+  (`src/aviation_mro/analytics/fd002_eda.py`), reproducible runner
+  (`scripts/run_fd002_eda.py`), executed notebook
+  (`notebooks/02_eda_fd002.ipynb`), reports/charts under
+  `reports/eda_fd002/`, documentation (`docs/EDA_FD002.md`), and 35 tests
+  (`tests/test_fd002_eda.py`). README phase terminology corrected: project
+  Phase 2 is EDA/statistics; FD002 predictive modelling is a later
+  dataset milestone. No FD002 predictive model trained.
+
 ## [0.1.0] - 2026-11-18
 
 ### Added

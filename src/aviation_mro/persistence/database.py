@@ -74,6 +74,21 @@ class MRODatabase:
         ).fetchall()
         return [r[0] for r in rows]
 
+    def foreign_key_violations(self) -> list[dict[str, Any]]:
+        """Return rows reported by SQLite's executable foreign-key check."""
+        conn = self.connect()
+        violations = conn.execute("PRAGMA foreign_key_check").fetchall()
+        return [
+            {"table": row[0], "rowid": row[1], "parent_table": row[2], "foreign_key": row[3]}
+            for row in violations
+        ]
+
+    def validate_referential_integrity(self) -> None:
+        """Raise when any persisted row violates a declared foreign key."""
+        violations = self.foreign_key_violations()
+        if violations:
+            raise sqlite3.IntegrityError(f"SQLite foreign-key check failed: {violations}")
+
     # -- writes -----------------------------------------------------------
     def insert_dataframe(self, table: str, df: pd.DataFrame, if_exists: str = "append") -> int:
         """Insert a DataFrame into a table. Returns rows written.

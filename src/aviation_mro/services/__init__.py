@@ -11,6 +11,7 @@ from aviation_mro.services.caching import cache_stats, clear_all_caches, ttl_cac
 from aviation_mro.services.kpi_registry import (
     KPIDefinition,
     KPIRegistry,
+    calculate_kpi,
     get_kpi,
     get_registry,
     list_kpis,
@@ -31,6 +32,7 @@ __all__ = [
     "ModelRegistryEntry",
     "ModelRegistryService",
     "cache_stats",
+    "calculate_kpi",
     "clear_all_caches",
     "get_kpi",
     "get_logger",

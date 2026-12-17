@@ -62,7 +62,13 @@ class TestForeignKeys:
         db.insert_dataframe(
             "aircraft",
             pd.DataFrame(
-                [{"aircraft_id": "A1", "registration": "N1", "fleet_type": "NARROW_BODY"}]
+                [
+                    {
+                        "aircraft_id": "A1",
+                        "registration": "SYN-AIRFRAME-A1",
+                        "aircraft_type": "NARROW_BODY",
+                    }
+                ]
             ),
         )
         bad_engine = pd.DataFrame(
@@ -82,7 +88,13 @@ class TestForeignKeys:
         db.insert_dataframe(
             "aircraft",
             pd.DataFrame(
-                [{"aircraft_id": "A1", "registration": "N1", "fleet_type": "NARROW_BODY"}]
+                [
+                    {
+                        "aircraft_id": "A1",
+                        "registration": "SYN-AIRFRAME-A1",
+                        "aircraft_type": "NARROW_BODY",
+                    }
+                ]
             ),
         )
         good_engine = pd.DataFrame(
@@ -119,7 +131,13 @@ class TestParquetExport:
         db.insert_dataframe(
             "aircraft",
             pd.DataFrame(
-                [{"aircraft_id": "A1", "registration": "N1", "fleet_type": "NARROW_BODY"}]
+                [
+                    {
+                        "aircraft_id": "A1",
+                        "registration": "SYN-AIRFRAME-A1",
+                        "aircraft_type": "NARROW_BODY",
+                    }
+                ]
             ),
         )
         out = db.export_table_parquet("aircraft", tmp_path / "aircraft.parquet")
@@ -131,7 +149,13 @@ class TestParquetExport:
         db.insert_dataframe(
             "aircraft",
             pd.DataFrame(
-                [{"aircraft_id": "A1", "registration": "N1", "fleet_type": "NARROW_BODY"}]
+                [
+                    {
+                        "aircraft_id": "A1",
+                        "registration": "SYN-AIRFRAME-A1",
+                        "aircraft_type": "NARROW_BODY",
+                    }
+                ]
             ),
         )
         written = db.export_all_parquet(tmp_path / "exports")

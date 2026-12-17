@@ -2,8 +2,8 @@
 
 Generates a coherent, reproducible set of business tables with primary/foreign
 key integrity: technicians, aircraft, engines, inventory parts, maintenance
-orders, inventory transactions and downtime events. All records are clearly
-labelled synthetic via an ``is_synthetic`` flag on parts and a dataset manifest.
+orders, inventory transactions and downtime events. Every row is labelled
+synthetic, and registrations use project-only identifiers.
 
 The generator is deterministic for a fixed seed and can be loaded into the
 SQLite business database and exported to Parquet.
@@ -14,7 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -74,7 +74,12 @@ class SyntheticGenerator:
                         "technician_id": f"T{tid:04d}",
                         "shop_id": shop,
                         "role": ROLES[tid % len(ROLES)],
+                        "skill_category": ROLES[tid % len(ROLES)],
+                        "experience_years": int((tid * 7) % 25),
+                        "available_hours": 2080.0,
+                        "employment_status": "ACTIVE",
                         "hourly_rate": round(float(self.rng.uniform(90, 160)), 2),
+                        "is_synthetic": 1,
                     }
                 )
         return pd.DataFrame(rows)
@@ -85,9 +90,13 @@ class SyntheticGenerator:
             rows.append(
                 {
                     "aircraft_id": f"A{i + 1:03d}",
-                    "registration": f"N{100 + i:03d}",
-                    "fleet_type": FLEET_TYPES[i % len(FLEET_TYPES)],
-                    "year_built": int(self.rng.integers(2005, 2023)),
+                    "registration": f"SYN-AIRFRAME-{i + 1:04d}",
+                    "aircraft_type": FLEET_TYPES[i % len(FLEET_TYPES)],
+                    "manufacturer": "SYNTHETIC AIRFRAME WORKS",
+                    "manufacture_year": int(self.rng.integers(2005, 2023)),
+                    "operator_id": f"SYN-OP-{(i % 3) + 1:02d}",
+                    "status": "ACTIVE",
+                    "is_synthetic": 1,
                 }
             )
         return pd.DataFrame(rows)
@@ -106,9 +115,16 @@ class SyntheticGenerator:
                     {
                         "engine_id": f"E{eid:04d}",
                         "aircraft_id": ac["aircraft_id"],
+                        "engine_model": (
+                            f"SYNTHETIC-{PART_FAMILIES[eid % len(PART_FAMILIES)]}-MODEL"
+                        ),
+                        "installation_date": install.isoformat(),
+                        "total_cycles": 500 + eid * 50,
+                        "total_flight_hours": float((500 + eid * 50) * 1.5),
+                        "status": "ACTIVE",
                         "shop_id": SHOPS[eid % self.config.n_shops],
                         "part_family": PART_FAMILIES[eid % len(PART_FAMILIES)],
-                        "install_date": install.isoformat(),
+                        "is_synthetic": 1,
                     }
                 )
         return pd.DataFrame(rows)
@@ -124,13 +140,30 @@ class SyntheticGenerator:
                     rows.append(
                         {
                             "part_id": f"P{pid:04d}",
-                            "part_number": f"PN{pid:05d}",
+                            "part_number": f"SYN-PART-{pid:05d}",
+                            "description": (
+                                f"Synthetic {family.lower().replace('_', ' ')} part {pid:05d}"
+                            ),
+                            "category": family,
                             "part_family": family,
                             "shop_id": shop,
                             "unit_cost": round(float(self.rng.uniform(lo, hi)), 2),
                             "lead_time_days": round(float(self.rng.uniform(7, 90)), 1),
                             "lead_time_std_days": round(float(self.rng.uniform(0, 10)), 1),
-                            "current_stock": round(float(self.rng.uniform(0, 50)), 1),
+                            "current_stock": round(float(self.rng.uniform(10, 50)), 1),
+                            "minimum_stock": 5.0,
+                            "demand_mean_weekly": {
+                                "ENGINE": 2.0,
+                                "LANDING_GEAR": 1.0,
+                                "AVIONICS": 3.0,
+                            }[family],
+                            "demand_std_weekly": {
+                                "ENGINE": 1.5,
+                                "LANDING_GEAR": 0.8,
+                                "AVIONICS": 2.0,
+                            }[family],
+                            "service_level_target": 0.95,
+                            "supplier_id": f"SYN-SUP-{(pid % 5) + 1:02d}",
                             "is_synthetic": 1,
                         }
                     )
@@ -150,6 +183,10 @@ class SyntheticGenerator:
         }
         tech_ids = technicians["technician_id"].tolist()
         part_ids = parts["part_id"].tolist()
+        technician_rates = dict(
+            zip(technicians["technician_id"], technicians["hourly_rate"], strict=False)
+        )
+        part_costs = dict(zip(parts["part_id"], parts["unit_cost"], strict=False))
         for i in range(self.config.n_orders):
             ac = aircraft.iloc[int(self.rng.integers(0, len(aircraft)))]
             ac_engines = engines_by_ac.get(ac["aircraft_id"], [])
@@ -160,18 +197,39 @@ class SyntheticGenerator:
                 days=int(self.rng.integers(0, self.config.days_span))
             )
             downtime = round(float(self.rng.uniform(0, 36)), 1)
+            technician_id = tech_ids[int(self.rng.integers(0, len(tech_ids)))]
+            part_id = part_ids[int(self.rng.integers(0, len(part_ids)))]
+            maintenance_category = ORDER_TYPES[int(self.rng.integers(0, len(ORDER_TYPES)))]
+            status = ORDER_STATUSES[int(self.rng.integers(0, len(ORDER_STATUSES)))]
+            labour_hours = round(float(self.rng.uniform(1, 40)), 1)
+            opened_at = datetime.combine(order_date, time(8), tzinfo=UTC)
+            labour_cost = round(labour_hours * float(technician_rates[technician_id]), 2)
+            material_cost = float(part_costs[part_id])
             rows.append(
                 {
-                    "order_id": f"O{i + 1:05d}",
+                    "work_order_id": f"WO{i + 1:05d}",
                     "aircraft_id": ac["aircraft_id"],
                     "engine_id": engine_id,
-                    "technician_id": tech_ids[int(self.rng.integers(0, len(tech_ids)))],
-                    "part_id": part_ids[int(self.rng.integers(0, len(part_ids)))],
-                    "order_date": order_date.isoformat(),
-                    "order_type": ORDER_TYPES[int(self.rng.integers(0, len(ORDER_TYPES)))],
-                    "status": ORDER_STATUSES[int(self.rng.integers(0, len(ORDER_STATUSES)))],
-                    "labor_hours": round(float(self.rng.uniform(1, 40)), 1),
+                    "technician_id": technician_id,
+                    "part_id": part_id,
+                    "maintenance_type": (
+                        "PREVENTIVE" if maintenance_category == "PLANNED" else "CORRECTIVE"
+                    ),
+                    "maintenance_category": maintenance_category,
+                    "opened_at": opened_at.isoformat(),
+                    "scheduled_at": (opened_at + timedelta(days=7)).isoformat(),
+                    "completed_at": (
+                        (opened_at + timedelta(hours=downtime)).isoformat()
+                        if status == "COMPLETED"
+                        else None
+                    ),
+                    "labour_hours": labour_hours,
+                    "labour_cost": labour_cost,
+                    "material_cost": material_cost,
+                    "total_cost": round(labour_cost + material_cost, 2),
+                    "status": status,
                     "downtime_hours": downtime,
+                    "is_synthetic": 1,
                 }
             )
         return pd.DataFrame(rows)
@@ -180,37 +238,53 @@ class SyntheticGenerator:
         self, orders: pd.DataFrame, parts: pd.DataFrame
     ) -> pd.DataFrame:
         cost_by_part = dict(zip(parts["part_id"], parts["unit_cost"], strict=False))
+        stock_by_part = dict(zip(parts["part_id"], parts["current_stock"], strict=False))
         rows = []
         tid = 0
-        for _, order in orders.iterrows():
+        for order_index, order in orders.iterrows():
             if order["part_id"] is None or pd.isna(order["part_id"]):
                 continue
-            tid += 1
-            rows.append(
-                {
-                    "txn_id": f"TX{tid:06d}",
-                    "part_id": order["part_id"],
-                    "order_id": order["order_id"],
-                    "txn_date": order["order_date"],
-                    "quantity": -round(float(self.rng.uniform(1, 5)), 1),  # consumption
-                    "unit_cost": float(cost_by_part.get(order["part_id"], 0.0)),
-                    "txn_type": "CONSUMPTION",
-                }
-            )
-            # Some replenishment transactions.
-            if self.rng.random() < 0.3:
+            part_id = str(order["part_id"])
+            requested = round(float(self.rng.uniform(1, 5)), 1)
+            consumed = min(requested, float(stock_by_part[part_id]))
+            if consumed > 0:
                 tid += 1
                 rows.append(
                     {
-                        "txn_id": f"TX{tid:06d}",
-                        "part_id": order["part_id"],
-                        "order_id": None,
-                        "txn_date": order["order_date"],
-                        "quantity": round(float(self.rng.uniform(5, 20)), 1),
-                        "unit_cost": float(cost_by_part.get(order["part_id"], 0.0)),
-                        "txn_type": "REPLENISHMENT",
+                        "transaction_id": f"TX{tid:06d}",
+                        "part_id": part_id,
+                        "work_order_id": order["work_order_id"],
+                        "transaction_date": str(order["opened_at"]),
+                        "transaction_type": "CONSUMPTION",
+                        "quantity": -consumed,
+                        "unit_cost": float(cost_by_part[part_id]),
+                        "is_synthetic": 1,
                     }
                 )
+                stock_by_part[part_id] -= consumed
+                material_cost = consumed * float(cost_by_part[part_id])
+                orders.at[order_index, "material_cost"] = round(material_cost, 2)
+                orders.at[order_index, "total_cost"] = round(
+                    float(order["labour_cost"]) + material_cost, 2
+                )
+            # Some replenishment transactions.
+            if self.rng.random() < 0.3:
+                replenishment = round(float(self.rng.uniform(5, 20)), 1)
+                tid += 1
+                rows.append(
+                    {
+                        "transaction_id": f"TX{tid:06d}",
+                        "part_id": part_id,
+                        "work_order_id": None,
+                        "transaction_date": str(order["opened_at"]),
+                        "transaction_type": "REPLENISHMENT",
+                        "quantity": replenishment,
+                        "unit_cost": float(cost_by_part[part_id]),
+                        "is_synthetic": 1,
+                    }
+                )
+                stock_by_part[part_id] += replenishment
+        parts["current_stock"] = parts["part_id"].map(stock_by_part)
         return pd.DataFrame(rows)
 
     def generate_downtime_events(self, orders: pd.DataFrame) -> pd.DataFrame:
@@ -220,18 +294,25 @@ class SyntheticGenerator:
             if order["downtime_hours"] <= 0:
                 continue
             eid += 1
-            start = date.fromisoformat(order["order_date"])
+            start = datetime.fromisoformat(str(order["opened_at"]))
             hours = float(order["downtime_hours"])
-            end = start + timedelta(hours=int(round(hours)))
+            end = start + timedelta(hours=hours)
             rows.append(
                 {
-                    "event_id": f"D{eid:05d}",
+                    "downtime_id": f"D{eid:05d}",
                     "aircraft_id": order["aircraft_id"],
-                    "order_id": order["order_id"],
-                    "start_time": f"{start.isoformat()}T08:00:00",
-                    "end_time": f"{end.isoformat()}T17:00:00",
+                    "engine_id": order["engine_id"],
+                    "work_order_id": order["work_order_id"],
+                    "start_at": start.isoformat(),
+                    "end_at": end.isoformat(),
                     "downtime_hours": hours,
-                    "cost_per_hour": round(float(self.rng.uniform(5000, 150000)), 2),
+                    "downtime_reason": (
+                        "SCHEDULED_MAINTENANCE"
+                        if order["maintenance_category"] == "PLANNED"
+                        else "UNSCHEDULED_REPAIR"
+                    ),
+                    "estimated_cost_per_hour": round(float(self.rng.uniform(5000, 150000)), 2),
+                    "is_synthetic": 1,
                 }
             )
         return pd.DataFrame(rows)
@@ -257,12 +338,37 @@ class SyntheticGenerator:
         }
 
     def manifest(self, tables: dict[str, pd.DataFrame]) -> dict[str, Any]:
-        """Build a dataset manifest with row counts, seed and synthetic flag."""
+        """Build a reproducible manifest and per-column data dictionary."""
+        descriptions = {
+            "technicians": "Synthetic technician records; available_hours is annual capacity.",
+            "aircraft": "Synthetic aircraft with project-only registration identifiers.",
+            "engines": "Synthetic engines related to generated aircraft.",
+            "inventory_parts": "Synthetic inventory snapshot and demand assumptions.",
+            "maintenance_orders": "Synthetic maintenance work orders and cost estimates.",
+            "inventory_transactions": "Synthetic stock consumption and replenishment ledger.",
+            "downtime_events": "Synthetic downtime events linked to work orders.",
+        }
         return {
             "is_synthetic": True,
             "random_seed": self.config.random_seed,
             "generator": "aviation_mro.ingestion.synthetic_generator",
+            "generation_config": {
+                "n_shops": self.config.n_shops,
+                "technicians_per_shop": self.config.technicians_per_shop,
+                "n_aircraft": self.config.n_aircraft,
+                "parts_per_shop_family": self.config.parts_per_shop_family,
+                "n_orders": self.config.n_orders,
+                "start_date": self.config.start_date.isoformat(),
+                "days_span": self.config.days_span,
+            },
             "table_row_counts": {name: int(len(df)) for name, df in tables.items()},
+            "data_dictionary": {
+                name: {
+                    "description": descriptions[name],
+                    "columns": {column: str(dtype) for column, dtype in df.dtypes.items()},
+                }
+                for name, df in tables.items()
+            },
             "notes": "Synthetic MRO business data. Not real airline records.",
         }
 
@@ -351,13 +457,22 @@ def build_business_database(
     try:
         db.create_schema()
         register_data_sources(db)
+        from aviation_mro.validation import validate_tables
+
+        validation = validate_tables(tables)
+        if not validation["passed"]:
+            raise ValueError(f"Synthetic data failed validation: {validation}")
         for name, df in tables.items():
             db.insert_dataframe(name, df)
             record_ingestion_run(db, SYNTHETIC_BUSINESS_SOURCE_ID, name, df)
+        db.validate_referential_integrity()
         # Parquet exports (one per table) + manifest.
         for name, df in tables.items():
             df.to_parquet(out_dir / f"{name}.parquet", index=False)
         (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        (out_dir / "data_dictionary.json").write_text(
+            json.dumps(manifest["data_dictionary"], indent=2), encoding="utf-8"
+        )
         db.export_all_parquet(out_dir / "db_export")
     finally:
         db.close()

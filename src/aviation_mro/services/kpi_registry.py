@@ -17,11 +17,16 @@ All MRO business KPIs use SYNTHETIC data — not real airline records.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
+from datetime import date, datetime
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from aviation_mro.persistence import MRODatabase
 
 __all__ = [
     "KPIDefinition",
     "KPIRegistry",
+    "calculate_kpi",
     "register_all_kpis",
     "get_kpi",
     "list_kpis",
@@ -40,6 +45,47 @@ SYNTHETIC_DISCLOSURE = (
 NASA_SOURCE = "NASA C-MAPSS FD001 (simulated engine degradation benchmark)"
 SYNTHETIC_MRO_SOURCE = "Project-generated synthetic MRO business data (seed=42)"
 SYNTHETIC_FIN_SOURCE = "Project-generated synthetic MRO financial data (seed=42)"
+DateInput = date | datetime | str | None
+
+
+def _as_iso_date(value: DateInput) -> str | None:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.date().isoformat()
+    if isinstance(value, date):
+        return value.isoformat()
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).date().isoformat()
+    except ValueError as exc:
+        raise ValueError(f"Invalid KPI date value: {value!r}") from exc
+
+
+def _date_filter(column: str, start: str | None, end: str | None) -> tuple[str, tuple[str, ...]]:
+    clauses: list[str] = []
+    params: list[str] = []
+    if start is not None:
+        clauses.append(f"date({column}) >= date(?)")
+        params.append(start)
+    if end is not None:
+        clauses.append(f"date({column}) <= date(?)")
+        params.append(end)
+    if not clauses:
+        return "", ()
+    return " AND " + " AND ".join(clauses), tuple(params)
+
+
+def _scalar(db: MRODatabase, sql: str, params: tuple[Any, ...] = ()) -> float:
+    rows = db.query(sql, params)
+    if not rows or rows[0]["value"] is None:
+        return 0.0
+    return float(rows[0]["value"])
+
+
+def _row_date(value: str | None) -> date | None:
+    if value is None:
+        return None
+    return datetime.fromisoformat(value.replace("Z", "+00:00")).date()
 
 
 @dataclass
@@ -55,7 +101,9 @@ class KPIDefinition:
     provenance: str
     null_policy: str
     synthetic_disclosure: str
+    time_window: str = "All available records"
     assumptions: list[str] = field(default_factory=list)
+    # Kept for serialized API compatibility; this is metadata only, never a KPI input.
     example_value: Any = None
 
 
@@ -80,7 +128,7 @@ class KPIRegistry:
                 definition=("Count of distinct engine IDs in the selected data source and scope."),
                 formula="COUNT(DISTINCT engine_id)",
                 unit="engines",
-                data_source=NASA_SOURCE,
+                data_source=SYNTHETIC_MRO_SOURCE,
                 provenance=(
                     "Computed from the engines table in the SQLite metadata "
                     "store. Distinct engine_id values across all rows."
@@ -90,15 +138,13 @@ class KPIRegistry:
                     "values are excluded from the count."
                 ),
                 synthetic_disclosure=(
-                    "Engine IDs are from the NASA C-MAPSS FD001 simulated "
-                    "benchmark (synthetic engine degradation data), not real "
-                    "fleet records."
+                    "Engine IDs are project-generated synthetic MRO records, "
+                    "not real fleet records."
                 ),
                 assumptions=[
                     "Each engine_id uniquely identifies one engine.",
                     "Scope is determined by dashboard filters.",
                 ],
-                example_value=100,
             )
         )
 
@@ -134,7 +180,6 @@ class KPIRegistry:
                     "Risk threshold is configurable (default: RUL ≤ 20 cycles).",
                     "Anomaly threshold from IsolationForest default (-0.07955).",
                 ],
-                example_value=12,
             )
         )
 
@@ -166,7 +211,6 @@ class KPIRegistry:
                     "Predictions are per-engine at the final observed cycle.",
                     "RUL capped at 125 during training (modelling choice).",
                 ],
-                example_value=68.5,
             )
         )
 
@@ -177,7 +221,7 @@ class KPIRegistry:
                 definition=(
                     "Sum of total_cost for selected work orders within the selected time window."
                 ),
-                formula="SUM(total_cost WHERE status IN ('completed', 'open'))",
+                formula="SUM(total_cost WHERE status IN ('COMPLETED', 'OPEN'))",
                 unit="USD",
                 data_source=SYNTHETIC_MRO_SOURCE,
                 provenance=(
@@ -191,10 +235,9 @@ class KPIRegistry:
                 ),
                 synthetic_disclosure=SYNTHETIC_DISCLOSURE,
                 assumptions=[
-                    "Time window is configurable (default: trailing 12 months).",
-                    "Only work orders with status 'completed' or 'open' counted.",
+                    "Work orders are selected by opened_at within the chosen date range.",
+                    "Only COMPLETED and OPEN work orders are counted.",
                 ],
-                example_value=2450000.0,
             )
         )
 
@@ -204,10 +247,10 @@ class KPIRegistry:
                 name="Work Order Completion Rate",
                 definition=(
                     "Ratio of completed work orders to eligible work orders "
-                    "(opened and due within the selected window)."
+                    "(opened within the selected window)."
                 ),
                 formula=(
-                    "COUNT(work_order_id WHERE status = 'completed') / "
+                    "COUNT(work_order_id WHERE status = 'COMPLETED' AND opened_at IS NOT NULL) / "
                     "COUNT(work_order_id WHERE opened_at IS NOT NULL)"
                 ),
                 unit="%",
@@ -221,10 +264,9 @@ class KPIRegistry:
                 ),
                 synthetic_disclosure=SYNTHETIC_DISCLOSURE,
                 assumptions=[
-                    "Eligible = opened_at is not NULL.",
-                    "Completed = status equals 'completed'.",
+                    "Eligible = work orders opened within the selected date range.",
+                    "Completed = status equals 'COMPLETED'.",
                 ],
-                example_value=0.87,
             )
         )
 
@@ -236,7 +278,7 @@ class KPIRegistry:
                     "Sum of valid downtime durations (end_at − start_at) "
                     "for selected downtime events."
                 ),
-                formula="SUM((end_at - start_at) / 3600)",
+                formula="SUM((julianday(end_at) - julianday(start_at)) * 24)",
                 unit="hours",
                 data_source=SYNTHETIC_MRO_SOURCE,
                 provenance=(
@@ -252,7 +294,6 @@ class KPIRegistry:
                     "Durations are computed in seconds, then divided by 3600.",
                     "Only events with both timestamps present are counted.",
                 ],
-                example_value=184.5,
             )
         )
 
@@ -279,7 +320,6 @@ class KPIRegistry:
                     "current_stock is the on-hand quantity at snapshot time.",
                     "unit_cost is the last known purchase price.",
                 ],
-                example_value=1850000.0,
             )
         )
 
@@ -307,10 +347,9 @@ class KPIRegistry:
                 ),
                 synthetic_disclosure=SYNTHETIC_DISCLOSURE,
                 assumptions=[
-                    "Demand during lead time = weekly demand × lead_time_weeks.",
-                    "minimum_stock is configurable per part.",
+                    "Projected stock = current_stock − demand_mean_weekly × lead_time_days / 7.",
+                    "minimum_stock is the configured per-part requirement.",
                 ],
-                example_value=23,
             )
         )
 
@@ -321,7 +360,10 @@ class KPIRegistry:
                 definition=(
                     "Ratio of assigned labour hours to available technician capacity hours."
                 ),
-                formula=("SUM(assigned_labour_hours) / SUM(available_hours) × 100"),
+                formula=(
+                    "SUM(maintenance_orders.labour_hours) / "
+                    "SUM(technicians.available_hours prorated to selected days) × 100"
+                ),
                 unit="%",
                 data_source=SYNTHETIC_MRO_SOURCE,
                 provenance=(
@@ -334,9 +376,9 @@ class KPIRegistry:
                 synthetic_disclosure=SYNTHETIC_DISCLOSURE,
                 assumptions=[
                     "Available hours include regular + overtime capacity.",
-                    "Assigned hours from completed work orders only.",
+                    "Assigned hours are all work orders opened in the selected date range.",
+                    "available_hours is annual capacity and is prorated by selected calendar days.",
                 ],
-                example_value=0.78,
             )
         )
 
@@ -348,7 +390,9 @@ class KPIRegistry:
                     "Ratio of annual parts consumption value to average "
                     "inventory value, over a defined period."
                 ),
-                formula="Annual Parts Cost / Average Inventory Value",
+                formula=(
+                    "Consumption transaction value / average opening and closing inventory value"
+                ),
                 unit="times/year",
                 data_source=SYNTHETIC_MRO_SOURCE,
                 provenance=(
@@ -361,10 +405,12 @@ class KPIRegistry:
                 ),
                 synthetic_disclosure=SYNTHETIC_DISCLOSURE,
                 assumptions=[
-                    "Period is trailing 12 months.",
-                    "Average inventory value = (opening + closing) / 2.",
+                    "Period is the complete recorded transaction ledger.",
+                    (
+                        "Opening stock is reconstructed from closing current_stock "
+                        "and net transactions."
+                    ),
                 ],
-                example_value=3.2,
             )
         )
 
@@ -391,7 +437,6 @@ class KPIRegistry:
                     "Flight hours from synthetic fleet data.",
                     "Maintenance cost includes all five cost categories.",
                 ],
-                example_value=47.50,
             )
         )
 
@@ -415,9 +460,36 @@ class KPIRegistry:
                     "Revenue based on fleet flight hours × revenue per hour.",
                     "Maintenance cost includes all cost categories.",
                 ],
-                example_value=12.3,
             )
         )
+
+        time_windows = {
+            "total_engines": "All registered synthetic MRO engines (not time-bound).",
+            "high_risk_engines": (
+                "Selected prediction_date and run_date range; all history if omitted."
+            ),
+            "mean_predicted_rul": "Selected prediction_date range; all history if omitted.",
+            "maintenance_expenditure": (
+                "Selected work-order opened_at date range; all history if omitted."
+            ),
+            "completion_rate": "Eligible work orders opened in the selected date range.",
+            "downtime_hours": "Downtime events whose start_at date is in the selected range.",
+            "inventory_value": "Current inventory snapshot (not time-bound).",
+            "stockout_risk": "Current inventory snapshot and stored weekly demand assumptions.",
+            "technician_utilisation": (
+                "Work orders opened in the selected range; annual capacity "
+                "prorated to observed days."
+            ),
+            "inventory_turnover": (
+                "All recorded inventory transactions; current_stock is the closing balance."
+            ),
+            "cost_per_flight_hour": "Financial report's annual period.",
+            "maintenance_cost_pct_revenue": "Financial report's annual period.",
+        }
+        for kpi_id, time_window in time_windows.items():
+            definition = self._kpis[kpi_id]
+            definition.time_window = time_window
+            definition.example_value = None
 
     # -- API --------------------------------------------------------------
 
@@ -433,6 +505,170 @@ class KPIRegistry:
         """Return all registered KPI definitions."""
         return list(self._kpis.values())
 
+    def calculate(
+        self,
+        kpi_id: str,
+        db: MRODatabase,
+        start_date: DateInput = None,
+        end_date: DateInput = None,
+        risk_threshold: float = 20.0,
+        anomaly_threshold: float = -0.07955,
+    ) -> float | None:
+        """Calculate an SRS KPI from the SQLite business or prediction tables."""
+        if kpi_id not in self._kpis:
+            raise KeyError(f"Unknown KPI: {kpi_id}")
+
+        start = _as_iso_date(start_date)
+        end = _as_iso_date(end_date)
+        if start is not None and end is not None and start > end:
+            raise ValueError("start_date must be on or before end_date")
+
+        if kpi_id == "total_engines":
+            return _scalar(
+                db,
+                "SELECT COUNT(DISTINCT engine_id) AS value FROM engines WHERE is_synthetic = 1",
+            )
+
+        if kpi_id == "high_risk_engines":
+            prediction_filter, prediction_params = _date_filter("p.prediction_date", start, end)
+            anomaly_filter, anomaly_params = _date_filter("a.run_date", start, end)
+            return _scalar(
+                db,
+                "SELECT COUNT(*) AS value FROM ("
+                "SELECT p.engine_id FROM engine_predictions p "
+                "JOIN engines e ON e.engine_id = p.engine_id "
+                "WHERE e.is_synthetic = 1 AND p.predicted_rul <= ?"
+                f"{prediction_filter} UNION "
+                "SELECT a.engine_id FROM anomaly_results a "
+                "JOIN engines e ON e.engine_id = a.engine_id "
+                "WHERE e.is_synthetic = 1 AND a.is_anomaly = 1 AND a.anomaly_score <= ?"
+                f"{anomaly_filter})",
+                (risk_threshold, *prediction_params, anomaly_threshold, *anomaly_params),
+            )
+
+        if kpi_id == "mean_predicted_rul":
+            date_filter, date_params = _date_filter("p.prediction_date", start, end)
+            rows = db.query(
+                "SELECT AVG(p.predicted_rul) AS value FROM engine_predictions p "
+                "JOIN engines e ON e.engine_id = p.engine_id "
+                "WHERE e.is_synthetic = 1 AND p.predicted_rul >= 0"
+                f"{date_filter}",
+                date_params,
+            )
+            return None if not rows or rows[0]["value"] is None else float(rows[0]["value"])
+
+        if kpi_id in ("maintenance_expenditure", "completion_rate"):
+            date_filter, date_params = _date_filter("opened_at", start, end)
+            if kpi_id == "maintenance_expenditure":
+                return _scalar(
+                    db,
+                    "SELECT COALESCE(SUM(total_cost), 0) AS value FROM maintenance_orders "
+                    "WHERE is_synthetic = 1 AND status IN ('COMPLETED', 'OPEN')"
+                    f"{date_filter}",
+                    date_params,
+                )
+            rows = db.query(
+                "SELECT COUNT(*) AS eligible, "
+                "SUM(CASE WHEN status = 'COMPLETED' THEN 1 ELSE 0 END) AS completed "
+                "FROM maintenance_orders WHERE is_synthetic = 1"
+                f"{date_filter}",
+                date_params,
+            )
+            if not rows or not rows[0]["eligible"]:
+                return 0.0
+            return float(rows[0]["completed"] or 0) / float(rows[0]["eligible"]) * 100
+
+        if kpi_id == "downtime_hours":
+            date_filter, date_params = _date_filter("start_at", start, end)
+            return _scalar(
+                db,
+                "SELECT COALESCE(SUM((julianday(end_at) - julianday(start_at)) * 24), 0) "
+                "AS value FROM downtime_events WHERE is_synthetic = 1 "
+                "AND start_at IS NOT NULL AND end_at IS NOT NULL AND end_at > start_at"
+                f"{date_filter}",
+                date_params,
+            )
+
+        if kpi_id == "inventory_value":
+            return _scalar(
+                db,
+                "SELECT COALESCE(SUM(current_stock * unit_cost), 0) AS value "
+                "FROM inventory_parts WHERE is_synthetic = 1",
+            )
+
+        if kpi_id == "stockout_risk":
+            return _scalar(
+                db,
+                "SELECT COUNT(*) AS value FROM inventory_parts "
+                "WHERE is_synthetic = 1 AND current_stock IS NOT NULL "
+                "AND current_stock - demand_mean_weekly * lead_time_days / 7 <= minimum_stock",
+            )
+
+        if kpi_id == "technician_utilisation":
+            date_filter, date_params = _date_filter("opened_at", start, end)
+            orders = db.query(
+                "SELECT COALESCE(SUM(labour_hours), 0) AS assigned, "
+                "MIN(opened_at) AS first_opened, MAX(opened_at) AS last_opened "
+                "FROM maintenance_orders WHERE is_synthetic = 1 "
+                "AND technician_id IS NOT NULL"
+                f"{date_filter}",
+                date_params,
+            )
+            if not orders:
+                return 0.0
+            first_observed = _row_date(orders[0]["first_opened"])
+            last_observed = _row_date(orders[0]["last_opened"])
+            period_start = _row_date(start) if start is not None else first_observed
+            period_end = _row_date(end) if end is not None else last_observed
+            if period_start is None or period_end is None:
+                return 0.0
+            period_days = (period_end - period_start).days + 1
+            if period_days <= 0:
+                return 0.0
+            technicians = db.query(
+                "SELECT COALESCE(SUM(t.available_hours), 0) AS value FROM technicians t "
+                "WHERE t.is_synthetic = 1 AND t.technician_id IN ("
+                "SELECT DISTINCT technician_id FROM maintenance_orders "
+                "WHERE is_synthetic = 1 AND technician_id IS NOT NULL"
+                f"{date_filter})",
+                date_params,
+            )
+            available = float(technicians[0]["value"] or 0) if technicians else 0.0
+            prorated_capacity = available * period_days / 365.25
+            if prorated_capacity <= 0:
+                return 0.0
+            return float(orders[0]["assigned"] or 0) / prorated_capacity * 100
+
+        if kpi_id == "inventory_turnover":
+            if start is not None or end is not None:
+                raise ValueError(
+                    "inventory_turnover uses the complete transaction ledger; "
+                    "date bounds are unsupported"
+                )
+            rows = db.query(
+                "SELECT p.part_id, p.current_stock, p.unit_cost, "
+                "COALESCE(SUM(t.quantity), 0) AS net_quantity, "
+                "COALESCE(SUM(CASE WHEN UPPER(t.transaction_type) = 'CONSUMPTION' "
+                "THEN ABS(t.quantity) * t.unit_cost ELSE 0 END), 0) AS consumption_value "
+                "FROM inventory_parts p LEFT JOIN inventory_transactions t "
+                "ON t.part_id = p.part_id AND t.is_synthetic = 1 "
+                "WHERE p.is_synthetic = 1 GROUP BY p.part_id"
+            )
+            closing_value = sum(
+                float(row["current_stock"]) * float(row["unit_cost"]) for row in rows
+            )
+            opening_value = sum(
+                (float(row["current_stock"]) - float(row["net_quantity"])) * float(row["unit_cost"])
+                for row in rows
+            )
+            average_inventory = (opening_value + closing_value) / 2
+            consumption = sum(float(row["consumption_value"]) for row in rows)
+            if average_inventory <= 0:
+                return 0.0
+            return consumption / average_inventory
+
+        raise ValueError(f"KPI {kpi_id!r} does not have a SQLite calculation")
+
     def to_dict(self) -> dict[str, dict[str, Any]]:
         """Return all KPI definitions as dictionaries (for export/reporting)."""
         return {
@@ -441,6 +677,7 @@ class KPIRegistry:
                 "definition": kpi.definition,
                 "formula": kpi.formula,
                 "unit": kpi.unit,
+                "time_window": kpi.time_window,
                 "data_source": kpi.data_source,
                 "provenance": kpi.provenance,
                 "null_policy": kpi.null_policy,
@@ -467,6 +704,25 @@ def get_registry() -> KPIRegistry:
 def get_kpi(kpi_id: str) -> KPIDefinition | None:
     """Convenience: return a KPI definition by ID."""
     return get_registry().get(kpi_id)
+
+
+def calculate_kpi(
+    kpi_id: str,
+    db: MRODatabase,
+    start_date: DateInput = None,
+    end_date: DateInput = None,
+    risk_threshold: float = 20.0,
+    anomaly_threshold: float = -0.07955,
+) -> float | None:
+    """Convenience: calculate an SRS KPI against an open SQLite database."""
+    return get_registry().calculate(
+        kpi_id,
+        db,
+        start_date=start_date,
+        end_date=end_date,
+        risk_threshold=risk_threshold,
+        anomaly_threshold=anomaly_threshold,
+    )
 
 
 def list_kpis() -> list[KPIDefinition]:

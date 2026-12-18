@@ -380,8 +380,8 @@ SYNTHETIC_BUSINESS_SOURCE_ID = "SYN-MRO-BIZ"
 
 
 def _checksum(text: str) -> str:
-    """Short SHA-256 checksum of a text payload (for lineage records)."""
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+    """Return the full 64-character SHA-256 digest of a text payload."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def register_data_sources(db: MRODatabase) -> None:

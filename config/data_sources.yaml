@@ -9,10 +9,21 @@ sources:
     type: simulated_benchmark
     status: active
     local_path: data/raw/fd001
+    official_url: https://phm-datasets.s3.amazonaws.com/NASA/6.+Turbofan+Engine+Degradation+Simulation+Data+Set.zip
+    repository_url: https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/
+    retrieved_at: "2026-11-11T19:53Z"
+    licensing: unverified — verify NASA PCoE terms before redistribution
     files:
-      - train_FD001.txt
-      - test_FD001.txt
-      - RUL_FD001.txt
+      - path: data/raw/fd001/train_FD001.txt
+        sha256: 963b5e22825b34d8b21c69e1aeb4af3e647050eb672ee8834ba4b5d91d2de0f8
+      - path: data/raw/fd001/test_FD001.txt
+        sha256: 3cda7109ce17bafb5443f2ac926cfcf88154b941b8c4cf95eb55d1ddd6f52851
+      - path: data/raw/fd001/RUL_FD001.txt
+        sha256: a19c8ec94931949d0485bdc35118206e9c81c4547b422efb9cf86f4ceddbceca
+      - path: data/raw/fd001/readme.txt
+        sha256: 4f5270554b775c67e73aff383c5436fd329d6e4cc3d3a116913276fae511269b
+      - path: data/raw/fd001/Damage Propagation Modeling.pdf
+        sha256: e7aaef80c177333f400a4c1099fe76e67d244569b9397c937ec4cd3ed5b44a27
     format: whitespace_delimited_text
     used_by: [eda, rul, anomaly]
     notes: Simulated run-to-failure benchmark; not real fleet records.
@@ -55,6 +66,7 @@ sources:
     generator: aviation_mro.analytics.forecasting.data_prep
     random_seed: 42
     used_by: [forecasting, inventory, financial]
+    licensing: internal project-generated synthetic data
 
   DS-06:
     title: Synthetic inventory part master
@@ -65,6 +77,7 @@ sources:
     generator: aviation_mro.analytics.inventory.data_prep
     random_seed: 42
     used_by: [inventory, financial]
+    licensing: internal project-generated synthetic data
 
   DS-07:
     title: Synthetic financial cost parameters
@@ -75,6 +88,19 @@ sources:
     generator: aviation_mro.analytics.financial.data_prep
     random_seed: 42
     used_by: [financial]
+    licensing: internal project-generated synthetic data
+
+  SYN-MRO-BIZ:
+    title: Synthetic MRO business tables
+    publisher: internal (generated)
+    type: synthetic
+    status: active
+    local_path: data/synthetic
+    generator: aviation_mro.ingestion.synthetic_generator
+    random_seed: 42
+    used_by: [synthetic_mro_ingestion]
+    licensing: internal project-generated synthetic data
+    notes: Seeded project-generated MRO tables; not real airline records.
 
   DS-08:
     title: NASA C-MAPSS FD002 Turbofan Engine Degradation Simulation (six operating conditions)
@@ -86,6 +112,7 @@ sources:
     local_path: data/raw/fd002
     local_archive: data/raw/extracted/6. Turbofan Engine Degradation Simulation Data Set/CMAPSSData.zip
     archive_sha256: 74bef434a34db25c7bf72e668ea4cd52afe5f2cf8e44367c55a82bfd91a5a34f
+    retrieved_at: "unrecorded (local file mtime: 2026-12-08)"
     files:
       - path: data/raw/fd002/train_FD002.txt
         sha256: dac6c4dbc4e7c1bdeb5747da3d313d05c395bb99801b44a002b26a2ba13d788f
@@ -94,6 +121,6 @@ sources:
       - path: data/raw/fd002/RUL_FD002.txt
         sha256: c851dd96a6ea6998d3c4a8f834d3c8013aa90e93a6ed950dc826ad0655b2906b
     format: whitespace_delimited_text
-    licensing: not verified
+    licensing: unverified — verify NASA PCoE terms before redistribution
     used_by: [fd002_ingestion, fd002_validation, fd002_normalization, fd002_features, fd002_rul, fd002_parquet]
     notes: Six operating conditions / one fault mode (FD002 subset of the C-MAPSS archive); raw files are gitignored and must be provisioned locally for full-data tests.

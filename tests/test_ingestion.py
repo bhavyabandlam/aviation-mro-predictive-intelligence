@@ -7,6 +7,8 @@ Parquet exports (SRS v1.1 §5.3, FR-03; §10).
 
 from __future__ import annotations
 
+import hashlib
+import re
 import sys
 from pathlib import Path
 
@@ -18,6 +20,7 @@ SRC = PROJECT_ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+from aviation_mro.config import load_data_sources  # noqa: E402
 from aviation_mro.ingestion import (  # noqa: E402
     SyntheticConfig,
     SyntheticGenerator,
@@ -148,6 +151,42 @@ class TestGeneration:
         pd.testing.assert_frame_equal(a["aircraft"], b["aircraft"])
         pd.testing.assert_frame_equal(a["maintenance_orders"], b["maintenance_orders"])
 
+    def test_active_nasa_source_checksums_are_full_and_match_available_files(self) -> None:
+        catalog = load_data_sources()["sources"]
+        expected_fd001 = {
+            "data/raw/fd001/train_FD001.txt": (
+                "963b5e22825b34d8b21c69e1aeb4af3e647050eb672ee8834ba4b5d91d2de0f8"
+            ),
+            "data/raw/fd001/test_FD001.txt": (
+                "3cda7109ce17bafb5443f2ac926cfcf88154b941b8c4cf95eb55d1ddd6f52851"
+            ),
+            "data/raw/fd001/RUL_FD001.txt": (
+                "a19c8ec94931949d0485bdc35118206e9c81c4547b422efb9cf86f4ceddbceca"
+            ),
+            "data/raw/fd001/readme.txt": (
+                "4f5270554b775c67e73aff383c5436fd329d6e4cc3d3a116913276fae511269b"
+            ),
+            "data/raw/fd001/Damage Propagation Modeling.pdf": (
+                "e7aaef80c177333f400a4c1099fe76e67d244569b9397c937ec4cd3ed5b44a27"
+            ),
+        }
+        actual_fd001 = {file["path"]: file["sha256"] for file in catalog["DS-01"]["files"]}
+        assert actual_fd001 == expected_fd001
+
+        for source_id in ("DS-01", "DS-08"):
+            source = catalog[source_id]
+            assert source["status"] == "active"
+            assert isinstance(source["files"], list) and source["files"]
+            if source_id == "DS-08":
+                assert re.fullmatch(r"[0-9a-f]{64}", source["archive_sha256"])
+            for entry in source["files"]:
+                assert set(entry) == {"path", "sha256"}
+                assert re.fullmatch(r"[0-9a-f]{64}", entry["sha256"])
+                file_path = PROJECT_ROOT / entry["path"]
+                if file_path.is_file():
+                    digest = hashlib.sha256(file_path.read_bytes()).hexdigest()
+                    assert digest == entry["sha256"], entry["path"]
+
 
 class TestDatabaseIntegration:
     def test_build_business_database(self, tmp_path: Path) -> None:
@@ -171,6 +210,13 @@ class TestDatabaseIntegration:
         assert db.count("ingestion_runs") == len(EXPECTED_TABLES)
         sources = db.read_table("data_sources")
         assert "SYN-MRO-BIZ" in set(sources["source_id"])
+        configured_source_ids = set(load_data_sources()["sources"])
+        assert set(sources["source_id"]) <= configured_source_ids
+        ingestion_runs = db.read_table("ingestion_runs")
+        assert set(ingestion_runs["source_id"]) <= configured_source_ids
+        assert all(
+            re.fullmatch(r"[0-9a-f]{64}", checksum) for checksum in ingestion_runs["checksum"]
+        )
         db.close()
 
         # Parquet exports exist.

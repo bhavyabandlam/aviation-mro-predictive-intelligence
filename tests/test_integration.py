@@ -42,9 +42,13 @@ class TestEndToEndPersistence:
             [
                 {
                     "aircraft_id": "A1",
-                    "registration": "N100AA",
-                    "fleet_type": "NARROW_BODY",
-                    "year_built": 2018,
+                    "registration": "SYN-AIRFRAME-A1",
+                    "aircraft_type": "NARROW_BODY",
+                    "manufacturer": "SYNTHETIC AIRFRAME WORKS",
+                    "manufacture_year": 2018,
+                    "operator_id": "SYN-OP-01",
+                    "status": "ACTIVE",
+                    "is_synthetic": 1,
                 }
             ]
         )
@@ -56,7 +60,12 @@ class TestEndToEndPersistence:
                     "technician_id": "T1",
                     "shop_id": "S1",
                     "role": "MECH",
+                    "skill_category": "MECH",
+                    "experience_years": 5,
+                    "available_hours": 2080.0,
+                    "employment_status": "ACTIVE",
                     "hourly_rate": 120.0,
+                    "is_synthetic": 1,
                 }
             ]
         )
@@ -66,13 +75,20 @@ class TestEndToEndPersistence:
             [
                 {
                     "part_id": "P1",
-                    "part_number": "PN-100",
+                    "part_number": "SYN-PART-00100",
+                    "description": "Synthetic engine part",
+                    "category": "ENGINE",
                     "part_family": "ENGINE",
                     "shop_id": "S1",
+                    "current_stock": 10.0,
+                    "minimum_stock": 2.0,
                     "unit_cost": 500.0,
                     "lead_time_days": 3.0,
                     "lead_time_std_days": 0.5,
-                    "current_stock": 10.0,
+                    "demand_mean_weekly": 2.0,
+                    "demand_std_weekly": 1.0,
+                    "service_level_target": 0.95,
+                    "supplier_id": "SYN-SUP-01",
                     "is_synthetic": 1,
                 }
             ]
@@ -85,9 +101,14 @@ class TestEndToEndPersistence:
                 {
                     "engine_id": "E1",
                     "aircraft_id": "A1",
+                    "engine_model": "SYNTHETIC-ENGINE-MODEL",
+                    "installation_date": "2020-01-01",
+                    "total_cycles": 1000,
+                    "total_flight_hours": 1500.0,
+                    "status": "ACTIVE",
                     "shop_id": "S1",
                     "part_family": "ENGINE",
-                    "install_date": "2020-01-01",
+                    "is_synthetic": 1,
                 }
             ]
         )
@@ -97,16 +118,23 @@ class TestEndToEndPersistence:
         orders = pd.DataFrame(
             [
                 {
-                    "order_id": "O1",
+                    "work_order_id": "O1",
                     "aircraft_id": "A1",
                     "engine_id": "E1",
                     "technician_id": "T1",
                     "part_id": "P1",
-                    "order_date": "2024-01-10",
-                    "order_type": "REPAIR",
-                    "status": "CLOSED",
-                    "labor_hours": 4.0,
+                    "maintenance_type": "CORRECTIVE",
+                    "maintenance_category": "UNPLANNED",
+                    "opened_at": "2024-01-10T08:00:00+00:00",
+                    "scheduled_at": "2024-01-17T08:00:00+00:00",
+                    "completed_at": "2024-01-10T16:00:00+00:00",
+                    "labour_hours": 4.0,
+                    "labour_cost": 480.0,
+                    "material_cost": 500.0,
+                    "total_cost": 980.0,
+                    "status": "COMPLETED",
                     "downtime_hours": 8.0,
+                    "is_synthetic": 1,
                 }
             ]
         )
@@ -116,13 +144,14 @@ class TestEndToEndPersistence:
         txns = pd.DataFrame(
             [
                 {
-                    "txn_id": "TX1",
+                    "transaction_id": "TX1",
                     "part_id": "P1",
-                    "order_id": "O1",
-                    "txn_date": "2024-01-10",
+                    "work_order_id": "O1",
+                    "transaction_date": "2024-01-10T08:00:00+00:00",
+                    "transaction_type": "CONSUMPTION",
                     "quantity": 1.0,
                     "unit_cost": 500.0,
-                    "txn_type": "ISSUE",
+                    "is_synthetic": 1,
                 }
             ]
         )
@@ -132,13 +161,16 @@ class TestEndToEndPersistence:
         downtime = pd.DataFrame(
             [
                 {
-                    "event_id": "D1",
+                    "downtime_id": "D1",
                     "aircraft_id": "A1",
-                    "order_id": "O1",
-                    "start_time": "2024-01-10T08:00:00Z",
-                    "end_time": "2024-01-10T16:00:00Z",
+                    "engine_id": "E1",
+                    "work_order_id": "O1",
+                    "start_at": "2024-01-10T08:00:00+00:00",
+                    "end_at": "2024-01-10T16:00:00+00:00",
                     "downtime_hours": 8.0,
-                    "cost_per_hour": 1500.0,
+                    "downtime_reason": "UNSCHEDULED_REPAIR",
+                    "estimated_cost_per_hour": 1500.0,
+                    "is_synthetic": 1,
                 }
             ]
         )
@@ -270,6 +302,7 @@ class TestEndToEndPersistence:
         )
         with pytest.raises(pd.errors.DatabaseError):
             db.insert_dataframe("engine_predictions", bad)
+        assert db.foreign_key_violations() == []
 
         # 11. Parquet export round-trip: every table written and readable back.
         export_dir = tmp_path / "parquet_export"

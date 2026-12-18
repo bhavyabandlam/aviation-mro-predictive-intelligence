@@ -319,7 +319,9 @@ Methodology, validation and regeneration: `docs/EXPLAINABILITY.md`.
 
 ### NASA Datasets
 - FD001 and FD002 are **simulated**; MRO/financial data is **synthetic** — not real airline records.
-- FD002 Phase 1 is data engineering only; no FD002 predictive models yet.
+- FD002 Phase 1 covers data engineering and Phase 2 covers EDA/statistics. FD002 RUL
+  and anomaly predictive models were implemented in a later milestone (`fd002_baseline.py`,
+  `fd002_candidates.py`, and `fd002_anomaly.py`).
 
 ### FD001 Models
 - SHAP values are in the **scaled** model-input space, not original sensor units.
@@ -331,20 +333,22 @@ Methodology, validation and regeneration: `docs/EXPLAINABILITY.md`.
 - Experimental scripts (`src/run_fd002_*.py`) have lint warnings; not imported by core pipeline.
 
 ### Infrastructure
-- No SQLite persistence layer (SRS v1.1 deferred).
-- BTS operational data integration deferred.
-- CSV/HTML/PDF export capabilities deferred.
+- SQLite persistence is implemented for MRO business data (`MRODatabase` and the
+  SQLite schema).
+- CSV, PNG, and HTML exports are implemented; only optional PDF report export is
+  deferred to v2.0. NASA N-CMAPSS, BTS, and OurAirports are also deferred to v2.0.
 
 ## Future Roadmap
 
-1. **FD002 predictive modelling (dataset milestone after project Phase 2)** — RUL regression on condition-normalized features. Project Phase 2 itself is EDA and statistics (implemented, see above), per `docs/SRS.md`; this roadmap item is not Phase 2.
-2. **FD003/FD004** — Additional operating conditions and fault modes
-3. **Model comparison** — FD001 vs FD002 performance benchmarking
-4. **Dashboard integration** — FD002 views in Streamlit (condition clusters, normalization diagnostics)
-5. **SQLite persistence** — Relational storage for processed datasets and predictions
-6. **BTS integration** — Real-world operational data (flight schedules, delays)
-7. **CI/CD optimization** — Test caching, parallel execution, artifact management
-8. **Documentation** — FD002 technical report, API documentation
+1. **FD003/FD004** — Additional operating conditions and fault modes
+2. **NASA N-CMAPSS (DS-02)** — Advanced engine simulation dataset
+3. **BTS (DS-03)** — Independent operational-performance data
+4. **OurAirports reference data (DS-04; DS-06 in `docs/SRS.md`)** — Optional airport-level analysis
+5. **PDF report export** — Optional SRS capability, deferred to v2.0
+6. **Model comparison** — FD001 vs FD002 performance benchmarking
+7. **Dashboard integration** — FD002 condition-cluster and normalization diagnostics
+8. **CI/CD optimization** — Test caching, parallel execution, artifact management
+9. **Documentation** — FD002 technical report, API documentation
 
 ## Documentation
 
@@ -362,6 +366,7 @@ Methodology, validation and regeneration: `docs/EXPLAINABILITY.md`.
 > **DEVELOPER_HANDOFF v1.1** in `docs/`. The root `SRS.md` and
 > `DEVELOPER_HANDOFF.md` are a **non-authoritative as-built reconstruction (v1.0)**
 > kept for traceability. See `docs/RECONCILIATION_REPORT.md` for the current
-> compliance status against v1.1 (this build covers the analytics/ML core; several
-> v1.1 items such as the SQLite persistence layer, BTS operational data, the full
-> statistical-test suite, and CSV/HTML/PDF exports remain to be implemented).
+> compliance status against v1.1 (this build covers the analytics/ML core;
+> SQLite persistence and CSV/PNG/HTML exports are implemented. Deferred items
+> include NASA N-CMAPSS, BTS, OurAirports, optional PDF export, and the full
+> statistical-test suite; see the v2.0 change-control deferrals above).

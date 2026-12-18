@@ -66,8 +66,25 @@ class TestNegativeValidation:
 
     def test_report_marks_failures(self, tables: dict[str, pd.DataFrame]) -> None:
         broken = {k: v.copy() for k, v in tables.items()}
-        broken["aircraft"] = broken["aircraft"].drop(columns=["fleet_type"])
+        broken["aircraft"] = broken["aircraft"].drop(columns=["aircraft_type"])
         report = validate_tables(broken)
         assert report["passed"] is False
         assert report["tables"]["aircraft"]["passed"] is False
-        assert any("fleet_type" in e for e in report["tables"]["aircraft"]["errors"])
+        assert any("aircraft_type" in e for e in report["tables"]["aircraft"]["errors"])
+
+    def test_synthetic_rows_must_be_labelled(self, tables: dict[str, pd.DataFrame]) -> None:
+        broken = {k: v.copy() for k, v in tables.items()}
+        broken["maintenance_orders"].loc[0, "is_synthetic"] = 0
+        report = validate_tables(broken)
+        assert report["passed"] is False
+        assert any(
+            "is_synthetic" in error for error in report["tables"]["maintenance_orders"]["errors"]
+        )
+
+    def test_engine_must_belong_to_order_aircraft(self, tables: dict[str, pd.DataFrame]) -> None:
+        broken = {k: v.copy() for k, v in tables.items()}
+        broken["maintenance_orders"].loc[0, "aircraft_id"] = "A999"
+        report = validate_tables(broken)
+        assert report["passed"] is False
+        errors = report["tables"]["maintenance_orders"]["errors"]
+        assert any("orphan" in error or "mismatch" in error for error in errors)

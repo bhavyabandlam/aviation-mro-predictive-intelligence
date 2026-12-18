@@ -15,9 +15,21 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
   (`scripts/run_fd002_eda.py`), executed notebook
   (`notebooks/02_eda_fd002.ipynb`), reports/charts under
   `reports/eda_fd002/`, documentation (`docs/EDA_FD002.md`), and 35 tests
-  (`tests/test_fd002_eda.py`). README phase terminology corrected: project
-  Phase 2 is EDA/statistics; FD002 predictive modelling is a later
-  dataset milestone. No FD002 predictive model trained.
+  (`tests/test_fd002_eda.py`). Project Phase 2 is EDA/statistics. FD002 RUL
+  and anomaly predictive-model work was merged in a later milestone; the
+  implementations are in `src/aviation_mro/models/fd002_baseline.py`,
+  `fd002_candidates.py`, and `fd002_anomaly.py`, with artifacts under `models/`.
+
+### Deferred to v2.0 (Change Control)
+
+The following optional datasets and export capability are deferred from v1.0:
+
+- NASA N-CMAPSS (`DS-02` in `config/data_sources.yaml`).
+- BTS Airline On-Time Performance (`DS-03` in `config/data_sources.yaml`).
+- OurAirports reference data (`DS-04` in `config/data_sources.yaml`; cross-referenced
+  as `DS-06` in `docs/SRS.md`).
+- Optional PDF report export (SRS); CSV, PNG, and HTML exports are implemented
+  for v1.0.
 
 ## [0.1.0] - 2026-11-18
 

@@ -67,6 +67,17 @@ sources:
     random_seed: 42
     used_by: [forecasting, inventory, financial]
     licensing: internal project-generated synthetic data
+    files:
+      - path: data/processed/maintenance_demand.parquet
+        sha256: a6776a6b552b912a54d19ed5c9a502b5d7d01a43e63e4f0fb31db79255741b76
+      - path: data/processed/train.parquet
+        sha256: 6f1820af48e11064517d42cb5933bc4ced2213cadbdf625ad9d6197f49b59f75
+      - path: data/processed/validation.parquet
+        sha256: bc9ec36b51b043bcc97b056390483fe19693e407cdd3bf95fed6434224bbb236
+      - path: data/processed/test.parquet
+        sha256: a4948b4885b2cdf11be92c142fefba71ffa68ea60e9f0a85cc4eb73c92c3802a
+      - path: data/processed/future_buffer.parquet
+        sha256: e71ff77f2ff38932fdbeb6182e14b72458bf35149f4d0724aa90c56a551e1ac5
 
   DS-06:
     title: Synthetic inventory part master
@@ -78,6 +89,9 @@ sources:
     random_seed: 42
     used_by: [inventory, financial]
     licensing: internal project-generated synthetic data
+    files:
+      - path: data/processed/inventory_data.parquet
+        sha256: c03f28da19ee2d87446af58145ec3d2f7aae9139186a3d69b9d9efb66064e555
 
   DS-07:
     title: Synthetic financial cost parameters
@@ -89,6 +103,17 @@ sources:
     random_seed: 42
     used_by: [financial]
     licensing: internal project-generated synthetic data
+    files:
+      - path: data/processed/financial_shop_labor.parquet
+        sha256: beba5a9efb1830898b779e9ec388a64aa0fe97e8d3a693485ab5bb3b30f01423
+      - path: data/processed/financial_fleet.parquet
+        sha256: 45c292f12a526bd75abd0802d5282dc80b80b75404dc2a449bf3f17549ca8b8c
+      - path: data/processed/financial_maintenance_labor.parquet
+        sha256: 4fcb8efe0e255ea47a8293a854e75c7c9f3de82a42299cf88f8454e463816377
+      - path: data/processed/financial_downtime_costs.parquet
+        sha256: 755b4cc522a3c957af1909c8535472b26a266929b4d9eaf1b36a5c8cc750ebbf
+      - path: data/processed/financial_inventory_cost_params.parquet
+        sha256: 6051e5b1b647c3fe53194c02156b7d96413c716180b235c0cb72f4eb6854b915
 
   SYN-MRO-BIZ:
     title: Synthetic MRO business tables
@@ -100,7 +125,10 @@ sources:
     random_seed: 42
     used_by: [synthetic_mro_ingestion]
     licensing: internal project-generated synthetic data
-    notes: Seeded project-generated MRO tables; not real airline records.
+    notes: >
+      Seeded project-generated MRO tables; not real airline records.
+      data/synthetic is an on-demand Parquet export directory and is absent
+      in this checkout; the SQLite database defaults to data/database/mro.db.
 
   DS-08:
     title: NASA C-MAPSS FD002 Turbofan Engine Degradation Simulation (six operating conditions)

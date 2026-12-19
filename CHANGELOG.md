@@ -8,6 +8,8 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-18
+
 ### Added
 
 - FD002 Phase 2 (EDA and statistics, per `docs/SRS.md`): reusable EDA module
@@ -19,6 +21,20 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
   and anomaly predictive-model work was merged in a later milestone; the
   implementations are in `src/aviation_mro/models/fd002_baseline.py`,
   `fd002_candidates.py`, and `fd002_anomaly.py`, with artifacts under `models/`.
+
+### Fixed
+
+- Reconciled the synthetic MRO generator and SQLite schema with SRS fields,
+  including `is_synthetic`, synthetic `SYN-AIRFRAME-####` aircraft IDs, and
+  executable SQLite foreign-key enforcement.
+- Reconciled all 10 SRS KPI definitions with the actual SQLite schema and
+  calculation tests (`db0fd06`).
+- Completed full 64-character SHA-256 provenance for `DS-01`, registered
+  `SYN-MRO-BIZ`, and documented honest licensing/retrieval metadata
+  (`218062e`).
+- Replaced abbreviated DS-05/06/07 Parquet fingerprints with verified
+  SHA-256 hashes and corrected stale README status and roadmap claims
+  (`fe36b97`).
 
 ### Deferred to v2.0 (Change Control)
 

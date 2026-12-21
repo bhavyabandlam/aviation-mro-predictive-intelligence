@@ -195,8 +195,6 @@ def load_rul_artifact() -> Any | None:
     model-card JSON (which contains all reported metrics).
     """
     path = MODELS_DIR / "baseline_rul_model_v2.pkl"
-    if not path.exists():
-        path = MODELS_DIR / "baseline_rul_model.pkl"
     if not artifact_exists(path):
         return None
     try:

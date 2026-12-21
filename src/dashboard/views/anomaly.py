@@ -166,11 +166,18 @@ def _render_per_engine(card: dict[str, Any]) -> None:
 def _render_attributions(card: dict[str, Any]) -> None:
     ui.section("Sensor Attributions (Flagged Observations)")
     attributions = card.get("sensor_attributions_test", []) or []
+    source_label = "test"
     if not attributions:
         attributions = card.get("sensor_attributions_val", []) or []
+        source_label = "validation"
     if not attributions:
         st.info("No sensor attributions recorded.")
         return
+    if source_label == "validation":
+        st.caption(
+            "No test observations crossed the saved cutoff; "
+            "showing flagged validation rows."
+        )
     rows = []
     for item in attributions:
         top = item.get("top_sensors", []) or []

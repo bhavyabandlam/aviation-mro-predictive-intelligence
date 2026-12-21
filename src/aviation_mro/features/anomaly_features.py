@@ -27,6 +27,10 @@ from aviation_mro.features.rul_features import (
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 RAW_DIR = PROJECT_ROOT / "data" / "raw" / "fd001"
 
+# Near-constant in FD001 train (2 unique values: 21.60/21.61; std=0.001389);
+# it distorts z-score anomaly attribution.
+ANOMALY_EXCLUDED_SENSORS = ["sensor_6"]
+
 
 @dataclass
 class AnomalyFeatureConfig(FeatureConfig):
@@ -51,8 +55,9 @@ def engineer_anomaly_features(
     - Includes operational settings by default
     - Drops constant columns (op_setting_3, constant sensors)
     """
+    use_default_sensor_cols = sensor_cols is None
     if sensor_cols is None:
-        sensor_cols = INFORMATIVE_SENSORS
+        sensor_cols = [s for s in INFORMATIVE_SENSORS if s not in ANOMALY_EXCLUDED_SENSORS]
 
     df = df.copy()
     df = df.sort_values(["unit_id", "cycle"]).reset_index(drop=True)
@@ -82,6 +87,8 @@ def engineer_anomaly_features(
 
     # Drop constant columns that should not be used as features
     drop_cols = ["op_setting_3"] + CONSTANT_SENSORS
+    if use_default_sensor_cols:
+        drop_cols.extend(ANOMALY_EXCLUDED_SENSORS)
     df = df.drop(columns=[c for c in drop_cols if c in df.columns])
 
     return df

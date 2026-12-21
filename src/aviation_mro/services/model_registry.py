@@ -171,12 +171,22 @@ class ModelRegistryService:
         feature_config = card.get("feature_config", {})
         feature_names = card.get("feature_names", [])
         test_metrics = card.get("test_metrics", {})
+        model_name = card.get("best_model", "RandomForest")
+        model_comparison = card.get("model_comparison", [])
+        best_model: dict[str, Any] = next(
+            (model for model in model_comparison if model.get("name") == model_name),
+            {},
+        )
+        algorithm = best_model.get(
+            "model_type",
+            "RandomForestRegressor" if model_name == "RandomForest" else model_name,
+        )
 
         return ModelRegistryEntry(
             model_id="rul_v1",
-            model_name="GradientBoosting",
+            model_name=model_name,
             version="1",
-            algorithm="GradientBoostingRegressor",
+            algorithm=algorithm,
             dataset_fingerprint=card.get("dataset_fingerprint", {}),
             features=feature_names,
             params={
@@ -257,7 +267,16 @@ class ModelRegistryService:
 
         model_config = card.get("model_config", {})
         feature_names = card.get("feature_names", [])
-        sweep = card.get("contamination_sweep", {}).get("0.01", {})
+        default_contamination = card.get("default_contamination", 0.01)
+        default_threshold = card.get("default_threshold", -0.06356)
+        sweep = card.get("contamination_sweep", {}).get(
+            str(default_contamination), {}
+        )
+        threshold_str = (
+            f"{default_threshold:.5f}"
+            if isinstance(default_threshold, (int, float))
+            else str(default_threshold)
+        )
 
         return ModelRegistryEntry(
             model_id="anomaly_v1",
@@ -267,19 +286,19 @@ class ModelRegistryService:
             dataset_fingerprint=card.get("dataset_fingerprint", {}),
             features=feature_names,
             params={
-                "n_estimators": model_config.get("n_estimators", 10),
+                "n_estimators": model_config.get("n_estimators", 200),
                 "max_samples": model_config.get("max_samples", "auto"),
                 "contamination": model_config.get("contamination", "auto"),
                 "max_features": model_config.get("max_features", 1.0),
                 "bootstrap": model_config.get("bootstrap", False),
                 "random_state": model_config.get("random_state", 42),
                 "n_jobs": model_config.get("n_jobs", -1),
-                "default_contamination": card.get("default_contamination", 0.01),
-                "default_threshold": card.get("default_threshold", -0.07955),
+                "default_contamination": default_contamination,
+                "default_threshold": default_threshold,
             },
             metrics={
-                "default_threshold": card.get("default_threshold", -0.07955),
-                "default_contamination": card.get("default_contamination", 0.01),
+                "default_threshold": default_threshold,
+                "default_contamination": default_contamination,
                 "train_anomaly_rate": sweep.get("train_anomaly_rate"),
                 "val_anomaly_rate": sweep.get("val_anomaly_rate"),
                 "test_anomaly_rate": sweep.get("test_anomaly_rate"),
@@ -289,7 +308,8 @@ class ModelRegistryService:
             training_date=_artifact_mtime_iso(artifact_path),
             notes=(
                 "IsolationForest anomaly detector trained on FD001 sensor features. "
-                "Default contamination=0.01, threshold=-0.07955."
+                f"Default contamination={default_contamination}, "
+                f"threshold={threshold_str}."
             ),
         )
 

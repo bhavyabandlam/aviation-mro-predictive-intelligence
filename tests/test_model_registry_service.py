@@ -115,7 +115,7 @@ class TestModelRegistryServiceRegistration:
         row = service.get_model_by_id_version("anomaly_v1", "1")
         assert row is not None
         params = json.loads(row["params_json"])
-        assert params["n_estimators"] == 10
+        assert params["n_estimators"] == 200
         assert params["random_state"] == 42
         assert params["contamination"] == "auto"
 

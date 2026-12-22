@@ -72,6 +72,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         models_dir / "baseline_rul_model.pkl"
     ).exists()
     fd002_cp2_model = (models_dir / "fd002_rul_cp2_selected_v1.pkl").exists()
+    fd002_anomaly_model = (models_dir / "fd002_anomaly_v1.pkl").exists()
     any_model_pkl = models_dir.exists() and any(models_dir.glob("*.pkl"))
 
     fd002_raw_reason = "requires local NASA FD002 raw data (gitignored); provision data/raw/fd002"
@@ -88,6 +89,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     )
     rul_model_reason = "requires trained RUL model artefact under models/ (gitignored)"
     fd002_cp2_model_reason = "requires FD002 CP2 selected model artefact under models/ (gitignored)"
+    fd002_anomaly_model_reason = "requires FD002 anomaly model artefact under models/ (gitignored)"
     fd001_raw_reason = "requires local NASA FD001 raw data (gitignored); provision data/raw/fd001"
 
     for item in items:
@@ -168,6 +170,18 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
             and not any_model_pkl
         ):
             item.add_marker(pytest.mark.skip(reason=rul_model_reason))
+        elif (
+            filename == "test_model_registry_service.py"
+            and item.name == "test_fd002_rul_v1_has_real_metrics_and_features"
+            and not fd002_cp2_model
+        ):
+            item.add_marker(pytest.mark.skip(reason=fd002_cp2_model_reason))
+        elif (
+            filename == "test_model_registry_service.py"
+            and item.name == "test_fd002_anomaly_v1_has_real_stats_and_caveats"
+            and not fd002_anomaly_model
+        ):
+            item.add_marker(pytest.mark.skip(reason=fd002_anomaly_model_reason))
 
 
 # Column names matching the FD001 dataset

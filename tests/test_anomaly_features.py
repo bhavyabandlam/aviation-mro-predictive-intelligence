@@ -88,6 +88,25 @@ class TestEngineerAnomalyFeatures:
         assert "sensor_3_slope_3" in result.columns
         assert "sensor_3_mean_5" in result.columns
 
+    def test_default_features_exclude_sensor_6(self, synthetic_train_data: pd.DataFrame) -> None:
+        """Near-constant FD001 sensor_6 should not enter default anomaly features."""
+        config = AnomalyFeatureConfig()
+        result = engineer_anomaly_features(synthetic_train_data, config)
+        feature_cols = get_anomaly_feature_columns(result, config)
+
+        assert not any(col.startswith("sensor_6") for col in result.columns)
+        assert not any(col.startswith("sensor_6") for col in feature_cols)
+
+    def test_explicit_sensor_override_keeps_sensor_6_features(
+        self, synthetic_train_data: pd.DataFrame
+    ) -> None:
+        """Explicit sensor selection should override the default exclusion."""
+        result = engineer_anomaly_features(
+            synthetic_train_data, AnomalyFeatureConfig(), sensor_cols=["sensor_6"]
+        )
+
+        assert "sensor_6_mean_3" in result.columns
+
     def test_adds_residual_features(self, synthetic_train_data: pd.DataFrame) -> None:
         """Residual features (sensor - rolling_mean) should be added."""
         config = AnomalyFeatureConfig(

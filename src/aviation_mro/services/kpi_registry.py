@@ -178,7 +178,7 @@ class KPIRegistry:
                 ),
                 assumptions=[
                     "Risk threshold is configurable (default: RUL ≤ 20 cycles).",
-                    "Anomaly threshold from IsolationForest default (-0.07955).",
+                    "Anomaly threshold from IsolationForest default (-0.06356).",
                 ],
             )
         )
@@ -512,7 +512,7 @@ class KPIRegistry:
         start_date: DateInput = None,
         end_date: DateInput = None,
         risk_threshold: float = 20.0,
-        anomaly_threshold: float = -0.07955,
+        anomaly_threshold: float = -0.06356,
     ) -> float | None:
         """Calculate an SRS KPI from the SQLite business or prediction tables."""
         if kpi_id not in self._kpis:
@@ -712,7 +712,7 @@ def calculate_kpi(
     start_date: DateInput = None,
     end_date: DateInput = None,
     risk_threshold: float = 20.0,
-    anomaly_threshold: float = -0.07955,
+    anomaly_threshold: float = -0.06356,
 ) -> float | None:
     """Convenience: calculate an SRS KPI against an open SQLite database."""
     return get_registry().calculate(

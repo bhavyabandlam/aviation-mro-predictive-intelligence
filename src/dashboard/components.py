@@ -88,19 +88,25 @@ def source_badge(kind: str) -> None:
     """
     meta = {
         "nasa": ("NASA C-MAPSS FD001", "Simulated benchmark data"),
+        "nasa_fd002": ("NASA C-MAPSS FD002", "Simulated 6-regime benchmark"),
         "synthetic_mro": ("Synthetic MRO", "Business data · seed=42"),
         "synthetic_fin": ("Synthetic Financial", "Cost data · seed=42"),
         "mixed": (
             "Mixed sources",
             "NASA FD001 simulation + Synthetic MRO data",
         ),
+        "mixed_fd002": (
+            "Mixed sources",
+            "NASA FD002 simulation + Synthetic MRO data",
+        ),
     }.get(kind)
     if meta is None:
         st.caption(f"Unknown source kind: {kind}")
         return
     label, detail = meta
+    css_kind = {"nasa_fd002": "nasa", "mixed_fd002": "mixed"}.get(kind, kind)
     st.markdown(
-        f'<span class="aero-source-badge {kind}" aria-label="{escape(label)}: '
+        f'<span class="aero-source-badge {css_kind}" aria-label="{escape(label)}: '
         f'{escape(detail)}"><span>{escape(label)}</span><small>{escape(detail)}</small></span>',
         unsafe_allow_html=True,
     )
@@ -486,9 +492,11 @@ def kpi_cards(items: list[dict[str, Any]], per_row: int = 4) -> None:
 def _kind_label(kind: str) -> str:
     return {
         "nasa": "NASA FD001 · simulated",
+        "nasa_fd002": "NASA FD002 · simulated (6 regimes)",
         "synthetic_mro": "Synthetic MRO · seed=42",
         "synthetic_fin": "Synthetic financial · seed=42",
         "mixed": "Mixed sources",
+        "mixed_fd002": "Mixed sources · FD002 + synthetic",
     }.get(kind, kind)
 
 
@@ -945,3 +953,44 @@ def AeroTopBar() -> None:
         "</div>",
         unsafe_allow_html=True,
     )
+
+
+# ---------------------------------------------------------------------------
+# Dataset selection state (FD001 default; additive for FD002 integration)
+# ---------------------------------------------------------------------------
+DATASET_STATE_KEY = "aerocore_dataset"
+SUPPORTED_DATASETS = ("FD001", "FD002")
+
+
+def get_active_dataset() -> str:
+    """Return the active C-MAPSS dataset ('FD001' or 'FD002').
+
+    Defaults to 'FD001' and degrades cleanly when called outside a
+    Streamlit runtime (for example in unit tests).
+    """
+    try:
+        value = str(st.session_state.get(DATASET_STATE_KEY, "FD001")).upper()
+    except Exception:
+        return "FD001"
+    return value if value in SUPPORTED_DATASETS else "FD001"
+
+
+def AeroDatasetSelector() -> str:
+    """Render a compact FD001 / FD002 selector inside the sidebar."""
+    current = get_active_dataset()
+    idx = SUPPORTED_DATASETS.index(current)
+    with st.sidebar:
+        st.markdown('<div class="aero-nav-group">Benchmark Dataset</div>', unsafe_allow_html=True)
+        selected = st.radio(
+            "Benchmark dataset",
+            options=list(SUPPORTED_DATASETS),
+            index=idx,
+            horizontal=True,
+            key=DATASET_STATE_KEY,
+            label_visibility="collapsed",
+            help=(
+                "Switches Engine Health, EDA, Anomaly, Explainability, and Registry views. "
+                "Forecasting, Inventory, and Financial stay synthetic MRO data."
+            ),
+        )
+    return str(selected)

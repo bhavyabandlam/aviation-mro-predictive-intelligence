@@ -124,6 +124,11 @@ def _render_reproducibility() -> None:
         "Inventory": dl.load_inventory_analysis(),
         "Financial": dl.load_financial_analysis(),
         "Explainability (SHAP)": dl.load_rul_explanation(),
+        "FD002 EDA report": dl.load_fd002_eda_report(),
+        "FD002 RUL model card": dl.load_fd002_rul_model_card(),
+        "FD002 Official test evaluation": dl.load_fd002_official_test_eval(),
+        "FD002 Anomaly model card": dl.load_fd002_anomaly_model_card(),
+        "FD002 Explainability (SHAP)": dl.load_fd002_rul_explanation(),
     }
 
     def _extract(report: dict[str, Any] | None) -> dict[str, str]:
@@ -131,6 +136,11 @@ def _render_reproducibility() -> None:
             return {"status": "missing"}
         seed = (
             report.get("random_seed")
+            if report.get("random_seed") is not None
+            else report.get("seed")
+        )
+        seed = (
+            seed
             or (report.get("feature_config") or {}).get("random_seed")
             or (report.get("metadata") or {}).get("random_seed")
         )
@@ -219,6 +229,20 @@ def _render_artifacts() -> None:
         rows if status_filter == "All" else [row for row in rows if row["Status"] == status_filter]
     )
     ui.data_table(visible_rows)
+    fd002_status = dl.fd002_artifact_status()
+    fd002_rows = [
+        {
+            "Artifact": name,
+            "Status": "Present" if info["exists"] else "Missing",
+            "Size": f"{info['size_kb']:,.1f} KB" if info["exists"] else "—",
+            "Last modified (UTC)": (dl.artefact_freshness(info["path"]) if info["exists"] else None)
+            or "—",
+            "Path": _display_path(str(info["path"])),
+        }
+        for name, info in fd002_status.items()
+    ]
+    st.markdown("**FD002 Model Artefacts (6-regime benchmark)**")
+    ui.data_table(fd002_rows)
     st.caption("Presence and file sizes describe local saved artifacts, not live service health.")
 
 
@@ -266,7 +290,7 @@ def _render_model_registry() -> None:
             ui.export_section(
                 {"model_registry": df},
                 "provenance_model_registry",
-                source_lineage="NASA FD001 + synthetic MRO business data",
+                source_lineage="NASA FD001 & FD002 + synthetic MRO business data",
                 synthetic=True,
                 label="Export model registry (CSV + HTML)",
             )
@@ -332,7 +356,23 @@ def render() -> None:
         with st.expander("Model card freshness", expanded=False):
             ui.freshness_badge(
                 dl.REPORTS_DIR / "model_card_baseline_v2.json",
-                "Model registry freshness",
+                "FD001 RUL model card freshness",
+            )
+            ui.freshness_badge(
+                dl.REPORTS_DIR / "model_card_fd002_cp2.json",
+                "FD002 RUL model card freshness",
+            )
+            ui.freshness_badge(
+                dl.REPORTS_DIR / "fd002_official_test_evaluation_v1.json",
+                "FD002 official test eval freshness",
+            )
+            ui.freshness_badge(
+                dl.REPORTS_DIR / "model_card_fd002_anomaly.json",
+                "FD002 anomaly model card freshness",
+            )
+            ui.freshness_badge(
+                dl.REPORTS_DIR / "explainability" / "fd002_rul_shap_summary.json",
+                "FD002 SHAP summary freshness",
             )
     with reproducibility_tab:
         _render_reproducibility()

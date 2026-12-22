@@ -90,8 +90,205 @@ def _build_financial_summary(fin: dict[str, Any] | None) -> dict[str, Any]:
     }
 
 
+def _render_fd002_overview() -> None:
+    """Render the Executive Overview for NASA C-MAPSS FD002 (6 regimes)."""
+    ui.AeroCommandHeader(
+        title="Executive Overview",
+        subtitle="Saved FD002 6-regime engine-health results and synthetic MRO planning indicators",
+        source_kinds=["mixed_fd002"],
+        eyebrow="COMMAND CONSOLE / PORTFOLIO SUMMARY",
+    )
+
+    rul_card = dl.load_fd002_rul_model_card()
+    test_eval = dl.load_fd002_official_test_eval()
+    anom_card = dl.load_fd002_anomaly_model_card()
+    anom_per_engine = dl.load_fd002_anomaly_per_engine()
+    forecast = _build_forecast_summary(dl.load_forecast_results())
+    inventory = _build_inventory_summary(dl.load_inventory_analysis())
+    financial = _build_financial_summary(dl.load_financial_analysis())
+
+    summary_facts: list[dict[str, Any]] = []
+    if test_eval:
+        summary_facts.append(
+            {
+                "label": "RUL official test MAE",
+                "value": f"{ui.fmt_num(test_eval.get('mae', 0.0), 2)} cycles",
+                "helper": (
+                    f"RMSE {ui.fmt_num(test_eval.get('rmse', 0.0), 2)} · "
+                    f"R² {ui.fmt_num(test_eval.get('r2', 0.0), 3)} · "
+                    f"{test_eval.get('n_test_engines', '—')} engines"
+                ),
+            }
+        )
+    if anom_card:
+        val_stats = anom_card.get("validation_stats", {}) or {}
+        summary_facts.append(
+            {
+                "label": "Anomaly candidates (val)",
+                "value": (
+                    f"{val_stats.get('n_anomaly_candidates', 0):,} / {val_stats.get('n_rows', 0):,}"
+                ),
+                "helper": (
+                    f"{ui.fmt_pct((val_stats.get('anomaly_rate') or 0) * 100, 2)} "
+                    "of validation rows (test not evaluated)"
+                ),
+            }
+        )
+    if forecast["available"]:
+        summary_facts.append(
+            {
+                "label": "Forecast test WAPE",
+                "value": ui.fmt_pct(float(forecast["test_wape"] or 0.0) * 100, 1),
+                "helper": f"Seasonal-naive · {forecast['n_series']} synthetic series",
+            }
+        )
+    if summary_facts:
+        ui.kpi_row(summary_facts)
+    else:
+        ui.AeroEmptyState("No saved FD002 executive summary metrics are available.")
+
+    ui.section("Executive analytics")
+    performance_col, anomaly_col = st.columns([1.15, 1], gap="medium")
+    with performance_col:
+        comparison = (rul_card or {}).get("model_comparison", []) or []
+        if comparison:
+            comp_df = pd.DataFrame(
+                [
+                    {
+                        "Model": ui.fmt_model_name(item.get("name", "")),
+                        "Val RMSE (cycles)": round(float(item.get("val_rmse", 0.0)), 3),
+                        "Val MAE (cycles)": round(float(item.get("val_mae", 0.0)), 3),
+                        "Val R²": round(float(item.get("val_r2", 0.0)), 3),
+                    }
+                    for item in comparison
+                ]
+            )
+            ui.AeroChartPanel(
+                title="FD002 candidate model validation RMSE",
+                description=(
+                    "Candidate models compared on the 52-engine validation split; lower is better."
+                ),
+                render_fn=lambda data: charts.render(
+                    charts.bar_chart(
+                        "FD002 validation RMSE by model",
+                        data["Model"].tolist(),
+                        data["Val RMSE (cycles)"].tolist(),
+                        x_title="Model",
+                        y_title="Validation RMSE (cycles)",
+                        color=charts.CYAN,
+                        height=320,
+                    )
+                ),
+                df=comp_df,
+                caption=(
+                    f"Selected: {ui.fmt_model_name((rul_card or {}).get('selected_model', '—'))} · "
+                    "official test evaluated once (see KPI above)."
+                ),
+                show_table=False,
+            )
+        else:
+            ui.AeroEmptyState("FD002 model comparison metrics are unavailable.")
+
+    with anomaly_col:
+        if anom_per_engine is not None and not anom_per_engine.empty:
+            rate_df = anom_per_engine.copy()
+            rate_df["Anomaly Rate (%)"] = rate_df["anomaly_rate"].astype(float) * 100.0
+            ui.AeroChartPanel(
+                title="Validation anomaly rate per engine",
+                description=(
+                    "IsolationForest anomaly candidate rate across the 52 FD002 validation engines."
+                ),
+                render_fn=lambda data: charts.render(
+                    charts.histogram_chart(
+                        "FD002 validation anomaly rate",
+                        data["Anomaly Rate (%)"].tolist(),
+                        x_title="Engine anomaly rate (%)",
+                        y_title="Engine count",
+                        bins=14,
+                        height=320,
+                    )
+                ),
+                df=rate_df[["unit_id", "n_flagged", "n_cycles", "Anomaly Rate (%)"]],
+                caption=(
+                    "Validation split only (official test not evaluated; contamination=0.05). "
+                    "Note: sensor_01/05/18/19 flat, sensor_10 cluster-4 step spike, "
+                    "sensor_16 cluster-1 sparse."
+                ),
+                show_table=False,
+            )
+        else:
+            ui.AeroEmptyState("FD002 per-engine validation anomaly rates are unavailable.")
+
+    operations = st.columns(2)
+    if inventory["available"]:
+        with operations[0]:
+            st.metric(
+                "Inventory value",
+                ui.fmt_money(inventory["total_value"]),
+                f"{inventory['n_parts']} synthetic parts",
+            )
+    if financial["available"]:
+        with operations[1]:
+            st.metric(
+                "Annual maintenance cost",
+                ui.fmt_money(financial["total_cost"]),
+                "Synthetic planning estimate",
+            )
+
+    with st.expander("Supporting evidence & provenance", expanded=False):
+        st.caption(
+            "NASA C-MAPSS FD002 is simulated 6-regime benchmark data. MRO, inventory, and "
+            "financial figures are synthetic (seed=42). This application shows saved "
+            "analytics, not live telemetry; anomaly candidates are not confirmed faults."
+        )
+        freshness_items = [
+            (dl.REPORTS_DIR / "model_card_fd002_cp2.json", "FD002 RUL card"),
+            (dl.REPORTS_DIR / "fd002_official_test_evaluation_v1.json", "FD002 official test"),
+            (dl.REPORTS_DIR / "model_card_fd002_anomaly.json", "FD002 anomaly card"),
+            (dl.REPORTS_DIR / "forecasting" / "forecast_results.json", "Forecast"),
+            (dl.REPORTS_DIR / "inventory" / "inventory_analysis.json", "Inventory"),
+            (dl.REPORTS_DIR / "financial" / "financial_analysis.json", "Financial"),
+        ]
+        ui.AeroMetadataGrid(
+            [
+                {
+                    "label": label,
+                    "value": dl.artefact_freshness(path) or "Unknown",
+                    "detail": "Saved report modification time · UTC",
+                }
+                for path, label in freshness_items
+            ],
+            columns=3,
+        )
+        registry_status = dl.fd002_artifact_status()
+        present_count = sum(1 for info in registry_status.values() if info.get("exists"))
+        ui.AeroStatusBadge(
+            f"Saved FD002 model artefacts: {present_count}/{len(registry_status)} present",
+            "ok" if present_count == len(registry_status) else "warn",
+        )
+        ui.limitations_box(
+            [
+                "FD002 values come from NASA C-MAPSS simulated 6-regime degradation data.",
+                (
+                    "FD002 anomaly outputs are validation-only candidates "
+                    "(not evaluated on official test)."
+                ),
+                (
+                    "sensor_01/05/18/19 are flat across all 6 regimes, "
+                    "sensor_10 spikes up to -51.9σ in Cluster 4, "
+                    "and sensor_16 varies only in Cluster 1."
+                ),
+                "MRO demand, inventory, and financial values are synthetic.",
+                "Predicted RUL is an analytics estimate, not an airworthiness determination.",
+            ]
+        )
+
+
 def render() -> None:
     """Render the Executive Overview."""
+    if ui.get_active_dataset() == "FD002":
+        _render_fd002_overview()
+        return
     ui.AeroCommandHeader(
         title="Executive Overview",
         subtitle="Saved engine-health results and synthetic MRO planning indicators",

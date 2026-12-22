@@ -140,9 +140,7 @@ def _load_rul_artifact() -> Any:
     """Load the trained RUL artefact, aliasing __main__ dataclasses first."""
     path = MODELS_DIR / "baseline_rul_model_v2.pkl"
     if not path.exists():
-        path = MODELS_DIR / "baseline_rul_model.pkl"
-    if not path.exists():
-        raise FileNotFoundError(f"RUL model artefact not found under {MODELS_DIR}")
+        raise FileNotFoundError(f"RUL v2 model artefact not found at {path}")
 
     import joblib
 

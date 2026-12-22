@@ -166,8 +166,8 @@ class TestBaselinePipelineSynthetic:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         self._run(tmp_path, monkeypatch)
-        assert (tmp_path / "models" / "baseline_rul_model.pkl").exists()
-        assert (tmp_path / "reports" / "model_card_baseline.json").exists()
+        assert (tmp_path / "models" / "baseline_rul_model_v2.pkl").exists()
+        assert (tmp_path / "reports" / "model_card_baseline_v2.json").exists()
 
     def test_deterministic(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         a = self._run(tmp_path / "a", monkeypatch)

@@ -36,7 +36,12 @@ setup_logging()
 
 import streamlit as st  # noqa: E402
 
-from dashboard.components import AeroSidebar, AeroSidebarStatus, AeroTopBar  # noqa: E402
+from dashboard.components import (  # noqa: E402
+    AeroDatasetSelector,
+    AeroSidebar,
+    AeroSidebarStatus,
+    AeroTopBar,
+)
 from dashboard.theme import apply_theme  # noqa: E402
 from dashboard.views import (  # noqa: E402
     anomaly,
@@ -61,6 +66,7 @@ def main() -> None:
     apply_theme()
     AeroSidebar()
     AeroTopBar()
+    AeroDatasetSelector()
 
     pages = [
         st.Page(

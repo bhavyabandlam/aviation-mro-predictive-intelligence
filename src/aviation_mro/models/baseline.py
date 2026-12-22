@@ -280,11 +280,11 @@ def run_baseline_training(
     )
 
     # Save artifacts
-    model_path = out_models_dir / "baseline_rul_model.pkl"
+    model_path = out_models_dir / "baseline_rul_model_v2.pkl"
     joblib.dump(artifacts, model_path)
 
     # Save human-readable model card
-    card_path = out_reports_dir / "model_card_baseline.json"
+    card_path = out_reports_dir / "model_card_baseline_v2.json"
     card_data = {
         "dataset_fingerprint": artifacts.dataset_fingerprint,
         "feature_config": artifacts.feature_config,

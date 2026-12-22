@@ -88,9 +88,7 @@ class TestEngineerAnomalyFeatures:
         assert "sensor_3_slope_3" in result.columns
         assert "sensor_3_mean_5" in result.columns
 
-    def test_default_features_exclude_sensor_6(
-        self, synthetic_train_data: pd.DataFrame
-    ) -> None:
+    def test_default_features_exclude_sensor_6(self, synthetic_train_data: pd.DataFrame) -> None:
         """Near-constant FD001 sensor_6 should not enter default anomaly features."""
         config = AnomalyFeatureConfig()
         result = engineer_anomaly_features(synthetic_train_data, config)

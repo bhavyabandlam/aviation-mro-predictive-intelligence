@@ -270,6 +270,8 @@ class TestFD002ModelRegistryRegistration:
         assert "sensor_10" in notes
         assert "sensor_16" in notes
 
-        card = json.loads((REPORTS_DIR / "model_card_fd002_anomaly.json").read_text(encoding="utf-8"))
+        card = json.loads(
+            (REPORTS_DIR / "model_card_fd002_anomaly.json").read_text(encoding="utf-8")
+        )
         assert self._decode(row["dataset_fingerprint"]) == card["dataset_fingerprint"]
         assert Path(row["artifact_path"]).exists()

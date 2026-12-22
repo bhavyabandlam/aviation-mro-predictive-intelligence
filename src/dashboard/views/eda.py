@@ -534,8 +534,26 @@ def _render_fd002() -> None:
     test_columns = test_profile.get("columns", []) or []
     ui.kpi_row(
         [
-            {"label": "Train rows", "value": f"{report.get('data_quality', {}).get('train', {}).get('n_rows', len(train_columns) and 53759):,}", "helper": "260 engines"},
-            {"label": "Test rows", "value": f"{report.get('data_quality', {}).get('test', {}).get('n_rows', len(test_columns) and 33991):,}", "helper": "259 engines"},
+            {
+                "label": "Train rows",
+                "value": format(
+                    report.get("data_quality", {})
+                    .get("train", {})
+                    .get("n_rows", len(train_columns) and 53759),
+                    ",",
+                ),
+                "helper": "260 engines",
+            },
+            {
+                "label": "Test rows",
+                "value": format(
+                    report.get("data_quality", {})
+                    .get("test", {})
+                    .get("n_rows", len(test_columns) and 33991),
+                    ",",
+                ),
+                "helper": "259 engines",
+            },
             {"label": "Operating regimes", "value": "6", "helper": "KMeans analytical clusters"},
             {"label": "Sensor channels", "value": "21", "helper": "Recorded units"},
         ]
@@ -563,9 +581,13 @@ def _render_fd002() -> None:
     st.caption(clusters.get("method", ""))
 
     ui.section("Sensor Classification")
-    classifications = report.get("constant_sensors_train", []) or report.get("constant_sensors_test", []) or []
+    classifications = (
+        report.get("constant_sensors_train", []) or report.get("constant_sensors_test", []) or []
+    )
     informative = [r["sensor"] for r in classifications if r.get("classification") == "informative"]
-    near_constant = [r["sensor"] for r in classifications if r.get("classification") == "near-constant"]
+    near_constant = [
+        r["sensor"] for r in classifications if r.get("classification") == "near-constant"
+    ]
     constant = [r["sensor"] for r in classifications if r.get("classification") == "constant"]
     col1, col2 = st.columns(2)
     with col1:
@@ -574,7 +596,8 @@ def _render_fd002() -> None:
     with col2:
         ui.AeroSensorGroup("Constant sensors", constant, accent="#E7AE62")
     st.warning(
-        "Sensor caveats: sensor_01, sensor_05, sensor_18, and sensor_19 are flat across all 6 regimes; "
+        "Sensor caveats: sensor_01, sensor_05, sensor_18, and sensor_19 are flat "
+        "across all 6 regimes; "
         "sensor_10 has discrete step artifacts and a -51.9σ spike in Cluster 4; "
         "sensor_16 varies only in Cluster 1."
     )
@@ -599,7 +622,9 @@ def _render_fd002() -> None:
             shown += 1
     if shown == 0:
         st.info("No saved FD002 EDA plots were found.")
-    ui.freshness_badge(dl.REPORTS_DIR / "eda_fd002" / "eda_fd002_report.json", "FD002 EDA report freshness")
+    ui.freshness_badge(
+        dl.REPORTS_DIR / "eda_fd002" / "eda_fd002_report.json", "FD002 EDA report freshness"
+    )
 
 
 def render() -> None:

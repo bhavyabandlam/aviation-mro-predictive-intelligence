@@ -126,8 +126,7 @@ def _render_fd002_overview() -> None:
             {
                 "label": "Anomaly candidates (val)",
                 "value": (
-                    f"{val_stats.get('n_anomaly_candidates', 0):,} / "
-                    f"{val_stats.get('n_rows', 0):,}"
+                    f"{val_stats.get('n_anomaly_candidates', 0):,} / {val_stats.get('n_rows', 0):,}"
                 ),
                 "helper": (
                     f"{ui.fmt_pct((val_stats.get('anomaly_rate') or 0) * 100, 2)} "
@@ -166,7 +165,9 @@ def _render_fd002_overview() -> None:
             )
             ui.AeroChartPanel(
                 title="FD002 candidate model validation RMSE",
-                description="Candidate models compared on the 52-engine validation split; lower is better.",
+                description=(
+                    "Candidate models compared on the 52-engine validation split; lower is better."
+                ),
                 render_fn=lambda data: charts.render(
                     charts.bar_chart(
                         "FD002 validation RMSE by model",
@@ -194,7 +195,9 @@ def _render_fd002_overview() -> None:
             rate_df["Anomaly Rate (%)"] = rate_df["anomaly_rate"].astype(float) * 100.0
             ui.AeroChartPanel(
                 title="Validation anomaly rate per engine",
-                description="IsolationForest anomaly candidate rate across the 52 FD002 validation engines.",
+                description=(
+                    "IsolationForest anomaly candidate rate across the 52 FD002 validation engines."
+                ),
                 render_fn=lambda data: charts.render(
                     charts.histogram_chart(
                         "FD002 validation anomaly rate",
@@ -208,7 +211,8 @@ def _render_fd002_overview() -> None:
                 df=rate_df[["unit_id", "n_flagged", "n_cycles", "Anomaly Rate (%)"]],
                 caption=(
                     "Validation split only (official test not evaluated; contamination=0.05). "
-                    "Note: sensor_01/05/18/19 flat, sensor_10 cluster-4 step spike, sensor_16 cluster-1 sparse."
+                    "Note: sensor_01/05/18/19 flat, sensor_10 cluster-4 step spike, "
+                    "sensor_16 cluster-1 sparse."
                 ),
                 show_table=False,
             )
@@ -265,8 +269,15 @@ def _render_fd002_overview() -> None:
         ui.limitations_box(
             [
                 "FD002 values come from NASA C-MAPSS simulated 6-regime degradation data.",
-                "FD002 anomaly outputs are validation-only candidates (not evaluated on official test).",
-                "sensor_01/05/18/19 are flat across all 6 regimes, sensor_10 spikes up to -51.9σ in Cluster 4, and sensor_16 varies only in Cluster 1.",
+                (
+                    "FD002 anomaly outputs are validation-only candidates "
+                    "(not evaluated on official test)."
+                ),
+                (
+                    "sensor_01/05/18/19 are flat across all 6 regimes, "
+                    "sensor_10 spikes up to -51.9σ in Cluster 4, "
+                    "and sensor_16 varies only in Cluster 1."
+                ),
                 "MRO demand, inventory, and financial values are synthetic.",
                 "Predicted RUL is an analytics estimate, not an airworthiness determination.",
             ]

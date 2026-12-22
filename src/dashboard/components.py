@@ -988,6 +988,9 @@ def AeroDatasetSelector() -> str:
             horizontal=True,
             key=DATASET_STATE_KEY,
             label_visibility="collapsed",
-            help="Switches Engine Health, EDA, Anomaly, Explainability, and Registry views. Forecasting, Inventory, and Financial stay synthetic MRO data.",
+            help=(
+                "Switches Engine Health, EDA, Anomaly, Explainability, and Registry views. "
+                "Forecasting, Inventory, and Financial stay synthetic MRO data."
+            ),
         )
     return str(selected)

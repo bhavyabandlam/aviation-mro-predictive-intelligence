@@ -200,12 +200,19 @@ def _render_fd002() -> None:
                 {"label": "Test RMSE", "value": f"{ui.fmt_num(official.get('rmse'), 2)} cycles"},
                 {"label": "Test R²", "value": ui.fmt_num(official.get("r2"), 3)},
                 {"label": "Test bias", "value": f"{ui.fmt_num(official.get('bias'), 2)} cycles"},
-                {"label": "Median abs error", "value": f"{ui.fmt_num(official.get('abs_error_median'), 2)} cycles"},
-                {"label": "Max abs error", "value": f"{ui.fmt_num(official.get('abs_error_max'), 2)} cycles"},
+                {
+                    "label": "Median abs error",
+                    "value": f"{ui.fmt_num(official.get('abs_error_median'), 2)} cycles",
+                },
+                {
+                    "label": "Max abs error",
+                    "value": f"{ui.fmt_num(official.get('abs_error_max'), 2)} cycles",
+                },
             ]
         )
         st.caption(
-            f"{official.get('n_test_engines', 259)} engines · RUL cap {official.get('rul_cap', 125)} · "
+            f"{official.get('n_test_engines', 259)} engines · "
+            f"RUL cap {official.get('rul_cap', 125)} · "
             f"Selected model: {ui.fmt_model_name(official.get('selected_model', 'n/a'))}. "
             "Evaluated exactly once after model selection."
         )
@@ -222,7 +229,11 @@ def _render_fd002() -> None:
     metric = st.selectbox(
         "Compare candidates by validation metric",
         ["val_rmse", "val_mae", "val_r2"],
-        format_func={"val_rmse": "Validation RMSE", "val_mae": "Validation MAE", "val_r2": "Validation R²"}.__getitem__,
+        format_func={
+            "val_rmse": "Validation RMSE",
+            "val_mae": "Validation MAE",
+            "val_r2": "Validation R²",
+        }.__getitem__,
         key="fd002_rul_comparison_metric",
     )
     labels = [ui.fmt_model_name(m.get("name", "")) for m in comparison]
@@ -262,21 +273,36 @@ def _render_fd002() -> None:
     buckets = residual.get("by_true_rul_bucket", {}) or {}
     ui.data_table(
         [
-            {"True RUL bucket": name, "N": row.get("n"), "Bias": round(row.get("bias", 0), 3), "MAE": round(row.get("mae", 0), 3)}
+            {
+                "True RUL bucket": name,
+                "N": row.get("n"),
+                "Bias": round(row.get("bias", 0), 3),
+                "MAE": round(row.get("mae", 0), 3),
+            }
             for name, row in buckets.items()
         ]
     )
     ui.limitations_box(
         [
-            "The official test metrics are a one-time result; no test per-engine error rows are fabricated.",
+            (
+                "The official test metrics are a one-time result; "
+                "no test per-engine error rows are fabricated."
+            ),
             "Candidate model and residual metrics are validation-only.",
-            f"Training/validation rows: {card.get('n_train_rows', 'n/a')} / {card.get('n_val_rows', 'n/a')}.",
+            (
+                f"Training/validation rows: {card.get('n_train_rows', 'n/a')} / "
+                f"{card.get('n_val_rows', 'n/a')}."
+            ),
             f"RUL cap: {card.get('rul_cap', 'n/a')} cycles.",
         ],
         title="FD002 RUL evaluation boundaries",
     )
-    ui.freshness_badge(dl.REPORTS_DIR / "model_card_fd002_cp2.json", "FD002 RUL model card freshness")
-    ui.freshness_badge(dl.REPORTS_DIR / "fd002_official_test_evaluation_v1.json", "Official test freshness")
+    ui.freshness_badge(
+        dl.REPORTS_DIR / "model_card_fd002_cp2.json", "FD002 RUL model card freshness"
+    )
+    ui.freshness_badge(
+        dl.REPORTS_DIR / "fd002_official_test_evaluation_v1.json", "Official test freshness"
+    )
 
 
 def render() -> None:

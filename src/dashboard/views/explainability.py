@@ -450,7 +450,7 @@ def _render_fd002() -> None:
         )
     elif card is not None:
         selected_name = card.get("selected_model", "—")
-        selected_row = next(
+        selected_row: dict[str, Any] = next(
             (m for m in (card.get("model_comparison") or []) if m.get("name") == selected_name),
             {},
         )
@@ -458,8 +458,14 @@ def _render_fd002() -> None:
         st.warning("Official test metrics are unavailable; showing validation metrics only.")
         ui.kpi_row(
             [
-                {"label": "Validation MAE", "value": f"{ui.fmt_num(selected_row.get('val_mae'), 2)} cycles"},
-                {"label": "Validation RMSE", "value": f"{ui.fmt_num(selected_row.get('val_rmse'), 2)} cycles"},
+                {
+                    "label": "Validation MAE",
+                    "value": f"{ui.fmt_num(selected_row.get('val_mae'), 2)} cycles",
+                },
+                {
+                    "label": "Validation RMSE",
+                    "value": f"{ui.fmt_num(selected_row.get('val_rmse'), 2)} cycles",
+                },
                 {"label": "Validation R²", "value": ui.fmt_num(selected_row.get("val_r2"), 3)},
             ]
         )
@@ -478,7 +484,9 @@ def _render_fd002() -> None:
         ui.section("Validation Candidate Model Comparison")
         ui.data_table(rows)
     if expl is None:
-        ui.missing_artifact("FD002 SHAP summary", "reports/explainability/fd002_rul_shap_summary.json")
+        ui.missing_artifact(
+            "FD002 SHAP summary", "reports/explainability/fd002_rul_shap_summary.json"
+        )
     else:
         ui.section("SHAP Explainability")
         importance = expl.get("global_importance", []) or []
@@ -511,10 +519,18 @@ def _render_fd002() -> None:
             "SHAP associations describe the FD002 model; they do not establish causation "
             "and are not an airworthiness determination."
         )
-        ui.limitations_box(expl.get("limitations", []) or [], title="FD002 explainability limitations")
-    ui.freshness_badge(dl.REPORTS_DIR / "fd002_official_test_evaluation_v1.json", "FD002 official test freshness")
-    ui.freshness_badge(dl.REPORTS_DIR / "model_card_fd002_cp2.json", "FD002 RUL model card freshness")
-    ui.freshness_badge(dl.REPORTS_DIR / "explainability" / "fd002_rul_shap_summary.json", "FD002 SHAP freshness")
+        ui.limitations_box(
+            expl.get("limitations", []) or [], title="FD002 explainability limitations"
+        )
+    ui.freshness_badge(
+        dl.REPORTS_DIR / "fd002_official_test_evaluation_v1.json", "FD002 official test freshness"
+    )
+    ui.freshness_badge(
+        dl.REPORTS_DIR / "model_card_fd002_cp2.json", "FD002 RUL model card freshness"
+    )
+    ui.freshness_badge(
+        dl.REPORTS_DIR / "explainability" / "fd002_rul_shap_summary.json", "FD002 SHAP freshness"
+    )
 
 
 def render() -> None:

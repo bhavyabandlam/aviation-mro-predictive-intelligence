@@ -271,9 +271,7 @@ class ModelRegistryService:
         feature_names = card.get("feature_names", [])
         default_contamination = card.get("default_contamination", 0.01)
         default_threshold = card.get("default_threshold", -0.06356)
-        sweep = card.get("contamination_sweep", {}).get(
-            str(default_contamination), {}
-        )
+        sweep = card.get("contamination_sweep", {}).get(str(default_contamination), {})
         threshold_str = (
             f"{default_threshold:.5f}"
             if isinstance(default_threshold, (int, float))
@@ -314,7 +312,6 @@ class ModelRegistryService:
                 f"threshold={threshold_str}."
             ),
         )
-
 
     def _build_fd002_rul_entry(self) -> ModelRegistryEntry | None:
         card_path = REPORTS_DIR / "model_card_fd002_cp2.json"

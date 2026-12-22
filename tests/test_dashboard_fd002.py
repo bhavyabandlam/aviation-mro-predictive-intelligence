@@ -6,7 +6,9 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 
-def _run_view(module_name: str, dataset: str | None = None, patch_official_none: bool = False) -> AppTest:
+def _run_view(
+    module_name: str, dataset: str | None = None, patch_official_none: bool = False
+) -> AppTest:
     setup = ""
     if dataset is not None:
         setup += f'st.session_state["aerocore_dataset"] = {dataset!r}\n'
@@ -27,7 +29,17 @@ import streamlit as st
 
 def _all_text(at: AppTest) -> str:
     parts: list[str] = []
-    for attr in ("title", "header", "subheader", "markdown", "caption", "warning", "info", "error", "text"):
+    for attr in (
+        "title",
+        "header",
+        "subheader",
+        "markdown",
+        "caption",
+        "warning",
+        "info",
+        "error",
+        "text",
+    ):
         for el in getattr(at, attr):
             parts.append(str(getattr(el, "value", "")))
     for m in at.metric:
@@ -35,7 +47,9 @@ def _all_text(at: AppTest) -> str:
     return "\n".join(parts)
 
 
-@pytest.mark.parametrize("view", ["executive", "eda", "rul", "anomaly", "explainability", "provenance"])
+@pytest.mark.parametrize(
+    "view", ["executive", "eda", "rul", "anomaly", "explainability", "provenance"]
+)
 def test_fd001_default_views_render_cleanly(view: str) -> None:
     at = _run_view(view)
     assert not at.exception

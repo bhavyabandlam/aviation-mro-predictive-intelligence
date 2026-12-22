@@ -253,3 +253,100 @@ def model_artifact_status() -> dict[str, dict[str, Any]]:
             "size_kb": round(path.stat().st_size / 1024, 1) if exists else 0.0,
         }
     return status
+
+
+# ---------------------------------------------------------------------------
+# NASA C-MAPSS FD002 provenance & dataset-aware loaders (additive)
+# ---------------------------------------------------------------------------
+SOURCE_NASA_FD002 = "NASA C-MAPSS FD002 (simulated 6-regime benchmark)"
+FD002_DATA_DIR = DATA_DIR / "fd002"
+FD002_EDA_PLOTS_DIR = REPORTS_DIR / "eda_fd002" / "plots"
+
+
+@ttl_cache(ttl_seconds=300, max_size=2)
+def load_fd002_split(split: str) -> pd.DataFrame | None:
+    """Load processed FD002 train or test parquet without modifying FD001."""
+    if split not in {"train", "test"}:
+        raise ValueError(f"Unsupported FD002 split: {split}")
+    return load_parquet(FD002_DATA_DIR / f"{split}_processed.parquet")
+
+
+@ttl_cache(ttl_seconds=300, max_size=2)
+def load_fd002_test_rul_targets() -> pd.DataFrame | None:
+    """Load official final-cycle RUL targets for FD002 test engines."""
+    return load_parquet(FD002_DATA_DIR / "test_rul_targets.parquet")
+
+
+def load_fd002_eda_report() -> dict[str, Any] | None:
+    return load_json(REPORTS_DIR / "eda_fd002" / "eda_fd002_report.json")
+
+
+def load_fd002_rul_model_card() -> dict[str, Any] | None:
+    return load_json(REPORTS_DIR / "model_card_fd002_cp2.json")
+
+
+def load_fd002_official_test_eval() -> dict[str, Any] | None:
+    return load_json(REPORTS_DIR / "fd002_official_test_evaluation_v1.json")
+
+
+def load_fd002_anomaly_model_card() -> dict[str, Any] | None:
+    return load_json(REPORTS_DIR / "model_card_fd002_anomaly.json")
+
+
+@ttl_cache(ttl_seconds=300, max_size=4)
+def load_fd002_anomaly_per_engine() -> pd.DataFrame | None:
+    path = REPORTS_DIR / "fd002_anomaly_per_engine.csv"
+    if not artifact_exists(path):
+        return None
+    try:
+        return pd.read_csv(path)
+    except Exception:
+        return None
+
+
+def load_fd002_rul_explanation() -> dict[str, Any] | None:
+    return load_json(REPORTS_DIR / "explainability" / "fd002_rul_shap_summary.json")
+
+
+def load_fd002_rul_artifact() -> Any | None:
+    """Load the frozen FD002 CP2 RUL bundle (includes condnorm/imputer/scaler)."""
+    path = MODELS_DIR / "fd002_rul_cp2_selected_v1.pkl"
+    if not artifact_exists(path):
+        return None
+    try:
+        import joblib
+
+        return joblib.load(path)
+    except Exception:
+        return None
+
+
+def load_fd002_anomaly_artifact() -> Any | None:
+    """Load the frozen FD002 IsolationForest bundle (includes condnorm/imputer/scaler)."""
+    path = MODELS_DIR / "fd002_anomaly_v1.pkl"
+    if not artifact_exists(path):
+        return None
+    try:
+        import joblib
+
+        return joblib.load(path)
+    except Exception:
+        return None
+
+
+def fd002_artifact_status() -> dict[str, dict[str, Any]]:
+    """Report existence and size of each saved FD002 model artefact."""
+    artefacts = {
+        "FD002 CondNorm (6 regimes)": MODELS_DIR / "fd002_condnorm_v1.pkl",
+        "FD002 RUL model (HistGradientBoosting)": MODELS_DIR / "fd002_rul_cp2_selected_v1.pkl",
+        "FD002 Anomaly model (IsolationForest)": MODELS_DIR / "fd002_anomaly_v1.pkl",
+    }
+    status: dict[str, dict[str, Any]] = {}
+    for name, path in artefacts.items():
+        exists = artifact_exists(path)
+        status[name] = {
+            "exists": exists,
+            "path": str(path),
+            "size_kb": round(path.stat().st_size / 1024, 1) if exists else 0.0,
+        }
+    return status

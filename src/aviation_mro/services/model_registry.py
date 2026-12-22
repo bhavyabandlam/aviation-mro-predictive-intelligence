@@ -125,6 +125,8 @@ class ModelRegistryService:
             self._build_rul_v1_entry,
             self._build_rul_v2_entry,
             self._build_anomaly_entry,
+            self._build_fd002_rul_entry,
+            self._build_fd002_anomaly_entry,
         ]
 
         entries: list[ModelRegistryEntry] = []
@@ -310,6 +312,155 @@ class ModelRegistryService:
                 "IsolationForest anomaly detector trained on FD001 sensor features. "
                 f"Default contamination={default_contamination}, "
                 f"threshold={threshold_str}."
+            ),
+        )
+
+
+    def _build_fd002_rul_entry(self) -> ModelRegistryEntry | None:
+        card_path = REPORTS_DIR / "model_card_fd002_cp2.json"
+        test_eval_path = REPORTS_DIR / "fd002_official_test_evaluation_v1.json"
+        artifact_path = MODELS_DIR / "fd002_rul_cp2_selected_v1.pkl"
+        card = _load_json(card_path)
+        if card is None:
+            logger.warning("Model card not found: %s", card_path)
+            return None
+        if not artifact_path.exists():
+            logger.warning("Model artefact not found: %s", artifact_path)
+            return None
+
+        test_eval = _load_json(test_eval_path) or {}
+        selected_name = card.get("selected_model", "HistGradientBoosting")
+        model_comparison = card.get("model_comparison", [])
+        selected_row: dict[str, Any] = next(
+            (m for m in model_comparison if m.get("name") == selected_name),
+            {},
+        )
+        algorithm = selected_row.get("model_type", "HistGradientBoostingRegressor")
+        norm = card.get("normalization", {})
+        feature_names = card.get("feature_names", [])
+
+        metrics: dict[str, Any] = {
+            "val_mae": selected_row.get("val_mae"),
+            "val_rmse": selected_row.get("val_rmse"),
+            "val_r2": selected_row.get("val_r2"),
+            "val_engine_rmse_mean": selected_row.get("val_engine_rmse_mean"),
+            "val_truncated_rmse": selected_row.get("val_truncated_rmse"),
+        }
+        if test_eval:
+            metrics.update(
+                {
+                    "test_mae": test_eval.get("mae"),
+                    "test_rmse": test_eval.get("rmse"),
+                    "test_r2": test_eval.get("r2"),
+                    "test_bias": test_eval.get("bias"),
+                    "n_test_engines": test_eval.get("n_test_engines"),
+                }
+            )
+
+        val_rmse = selected_row.get("val_rmse")
+        val_r2 = selected_row.get("val_r2")
+        val_note = (
+            f"val RMSE={val_rmse:.2f}, R2={val_r2:.3f}"
+            if isinstance(val_rmse, (int, float)) and isinstance(val_r2, (int, float))
+            else "val metrics recorded"
+        )
+        t_rmse, t_mae, t_r2 = test_eval.get("rmse"), test_eval.get("mae"), test_eval.get("r2")
+        t_n = test_eval.get("n_test_engines")
+        if all(isinstance(v, (int, float)) for v in (t_rmse, t_mae, t_r2)):
+            test_note = (
+                f"Official test evaluated once ({t_n} engines): "
+                f"RMSE={t_rmse:.2f}, MAE={t_mae:.2f}, R2={t_r2:.3f}."
+            )
+        else:
+            test_note = "Official test evaluation report not found."
+
+        return ModelRegistryEntry(
+            model_id="fd002_rul_v1",
+            model_name=selected_name,
+            version="1",
+            algorithm=algorithm,
+            dataset_fingerprint=card.get("dataset_fingerprint", {}),
+            features=feature_names,
+            params={
+                "dataset": "FD002",
+                "n_features": card.get("n_features", len(feature_names)),
+                "rul_cap": card.get("rul_cap", 125),
+                "random_seed": card.get("seed", 42),
+                "normalization_version": norm.get("version"),
+                "n_clusters": norm.get("n_clusters"),
+                "hyperparameters": card.get("hyperparameters", {}),
+            },
+            metrics=metrics,
+            random_seed=card.get("seed", 42),
+            artifact_path=str(artifact_path),
+            training_date=_artifact_mtime_iso(artifact_path),
+            notes=(
+                f"FD002 CP2 leak-free RUL model ({selected_name}, "
+                f"{len(feature_names)} conditionally normalized features, "
+                f"6 operating regimes, RUL cap={card.get('rul_cap', 125)}). "
+                f"{val_note}. {test_note}"
+            ),
+        )
+
+    def _build_fd002_anomaly_entry(self) -> ModelRegistryEntry | None:
+        card_path = REPORTS_DIR / "model_card_fd002_anomaly.json"
+        artifact_path = MODELS_DIR / "fd002_anomaly_v1.pkl"
+        card = _load_json(card_path)
+        if card is None:
+            logger.warning("Model card not found: %s", card_path)
+            return None
+        if not artifact_path.exists():
+            logger.warning("Model artefact not found: %s", artifact_path)
+            return None
+
+        model_params = card.get("model_parameters", {})
+        norm = card.get("normalization", {})
+        feature_names = card.get("feature_names", [])
+        contamination = card.get("contamination", 0.05)
+        threshold = card.get("threshold")
+        train_stats = card.get("train_stats", {})
+        val_stats = card.get("validation_stats", {})
+        algorithm = card.get("algorithm", "IsolationForest")
+        threshold_str = (
+            f"{threshold:.3g}" if isinstance(threshold, (int, float)) else str(threshold)
+        )
+
+        return ModelRegistryEntry(
+            model_id="fd002_anomaly_v1",
+            model_name=algorithm,
+            version="1",
+            algorithm=algorithm,
+            dataset_fingerprint=card.get("dataset_fingerprint", {}),
+            features=feature_names,
+            params={
+                **model_params,
+                "dataset": "FD002",
+                "n_features": card.get("n_features", len(feature_names)),
+                "normalization_version": norm.get("version"),
+                "n_clusters": norm.get("n_clusters"),
+                "default_contamination": contamination,
+                "default_threshold": threshold,
+            },
+            metrics={
+                "default_threshold": threshold,
+                "default_contamination": contamination,
+                "train_anomaly_rate": train_stats.get("anomaly_rate"),
+                "val_anomaly_rate": val_stats.get("anomaly_rate"),
+                "n_train_rows": card.get("n_train_rows"),
+                "n_val_rows": card.get("n_val_rows"),
+                "n_val_anomaly_candidates": val_stats.get("n_anomaly_candidates"),
+            },
+            random_seed=card.get("seed", 42),
+            artifact_path=str(artifact_path),
+            training_date=_artifact_mtime_iso(artifact_path),
+            notes=(
+                f"IsolationForest anomaly detector trained on FD002 "
+                f"({len(feature_names)} conditionally normalized features, "
+                f"6 operating regimes; contamination={contamination}, "
+                f"threshold={threshold_str}; not evaluated on official test). "
+                "Caveat: sensor_01/05/18/19 are flat across all 6 regimes, "
+                "sensor_10 has a -51.9 sigma discrete step spike in cluster 4, "
+                "and sensor_16 varies only in cluster 1."
             ),
         )
 

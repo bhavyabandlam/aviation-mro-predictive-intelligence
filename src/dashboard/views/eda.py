@@ -516,8 +516,97 @@ def _render_plots(report: dict[str, Any]) -> None:
         st.info("No saved EDA plots found in reports/eda/plots.")
 
 
+def _render_fd002() -> None:
+    ui.AeroCommandHeader(
+        title="Data Explorer & Quality",
+        subtitle="Exploratory analysis of the NASA C-MAPSS FD002 6-regime benchmark",
+        source_kinds=["nasa_fd002"],
+        status="Dataset status: NASA C-MAPSS FD002 simulated 6-regime",
+    )
+    report = dl.load_fd002_eda_report()
+    if report is None:
+        ui.missing_artifact("FD002 EDA report", "reports/eda_fd002/eda_fd002_report.json")
+        return
+    profiles = report.get("dataset_profiles", {}) or {}
+    train_profile = profiles.get("train", {}) or {}
+    test_profile = profiles.get("test", {}) or {}
+    train_columns = train_profile.get("columns", []) or []
+    test_columns = test_profile.get("columns", []) or []
+    ui.kpi_row(
+        [
+            {"label": "Train rows", "value": f"{report.get('data_quality', {}).get('train', {}).get('n_rows', len(train_columns) and 53759):,}", "helper": "260 engines"},
+            {"label": "Test rows", "value": f"{report.get('data_quality', {}).get('test', {}).get('n_rows', len(test_columns) and 33991):,}", "helper": "259 engines"},
+            {"label": "Operating regimes", "value": "6", "helper": "KMeans analytical clusters"},
+            {"label": "Sensor channels", "value": "21", "helper": "Recorded units"},
+        ]
+    )
+
+    clusters = report.get("operating_condition_clusters", {}) or {}
+    ui.section("Operating-Condition Clusters")
+    train_sizes = clusters.get("train_sizes", {}) or {}
+    test_sizes = clusters.get("test_sizes", {}) or {}
+    centroids = clusters.get("centroids", []) or []
+    rows = []
+    for cluster_id in range(6):
+        centroid = centroids[cluster_id] if cluster_id < len(centroids) else []
+        rows.append(
+            {
+                "Cluster": cluster_id,
+                "Train rows": train_sizes.get(str(cluster_id), "—"),
+                "Test rows": test_sizes.get(str(cluster_id), "—"),
+                "Setting 1": centroid[0] if len(centroid) > 0 else "—",
+                "Setting 2": centroid[1] if len(centroid) > 1 else "—",
+                "Setting 3": centroid[2] if len(centroid) > 2 else "—",
+            }
+        )
+    ui.data_table(rows)
+    st.caption(clusters.get("method", ""))
+
+    ui.section("Sensor Classification")
+    classifications = report.get("constant_sensors_train", []) or report.get("constant_sensors_test", []) or []
+    informative = [r["sensor"] for r in classifications if r.get("classification") == "informative"]
+    near_constant = [r["sensor"] for r in classifications if r.get("classification") == "near-constant"]
+    constant = [r["sensor"] for r in classifications if r.get("classification") == "constant"]
+    col1, col2 = st.columns(2)
+    with col1:
+        ui.AeroSensorGroup("Informative sensors", informative)
+        ui.AeroSensorGroup("Near-constant sensors", near_constant, accent="#9578E8")
+    with col2:
+        ui.AeroSensorGroup("Constant sensors", constant, accent="#E7AE62")
+    st.warning(
+        "Sensor caveats: sensor_01, sensor_05, sensor_18, and sensor_19 are flat across all 6 regimes; "
+        "sensor_10 has discrete step artifacts and a -51.9σ spike in Cluster 4; "
+        "sensor_16 varies only in Cluster 1."
+    )
+
+    ui.section("Exploratory Findings")
+    for finding in report.get("findings", []) or []:
+        st.markdown(f"- {escape(str(finding))}")
+    for finding in report.get("assumptions_limitations", []) or []:
+        st.caption(f"- {escape(str(finding))}")
+
+    ui.section("Saved EDA Plots")
+    plots = report.get("plots", []) or []
+    shown = 0
+    cols = st.columns(2)
+    for index, filename in enumerate(plots):
+        if not isinstance(filename, str):
+            continue
+        path = dl.FD002_EDA_PLOTS_DIR / filename
+        if path.exists():
+            with cols[index % 2]:
+                st.image(str(path), caption=filename, width="stretch")
+            shown += 1
+    if shown == 0:
+        st.info("No saved FD002 EDA plots were found.")
+    ui.freshness_badge(dl.REPORTS_DIR / "eda_fd002" / "eda_fd002_report.json", "FD002 EDA report freshness")
+
+
 def render() -> None:
     """Render the Data Quality & EDA page."""
+    if ui.get_active_dataset() == "FD002":
+        _render_fd002()
+        return
     ui.AeroCommandHeader(
         title="Data Explorer & Quality",
         subtitle="Exploratory analysis of the NASA C-MAPSS FD001 benchmark",

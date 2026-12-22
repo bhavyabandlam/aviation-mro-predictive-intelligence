@@ -27,6 +27,12 @@ from dashboard import components as ui
 from dashboard import data_loader as dl
 
 SOURCE_LINEAGE = "NASA C-MAPSS FD001 (simulated benchmark)"
+SOURCE_LINEAGE_FD002 = "NASA C-MAPSS FD002 (simulated 6-regime benchmark)"
+
+
+def _source_lineage(dataset: str | None = None) -> str:
+    active = dataset or ui.get_active_dataset()
+    return SOURCE_LINEAGE_FD002 if active == "FD002" else SOURCE_LINEAGE
 
 
 def _explanation_lineage(expl: dict[str, Any], selection: str) -> str:
@@ -418,8 +424,104 @@ def _render_regeneration() -> None:
         )
 
 
+def _render_fd002() -> None:
+    ui.AeroCommandHeader(
+        title="Model Performance & Explainability",
+        subtitle="FD002 official RUL test, validation model comparison, and SHAP attributions",
+        source_kinds=["nasa_fd002"],
+        status="Dataset status: NASA C-MAPSS FD002 simulated 6-regime",
+    )
+    card = dl.load_fd002_rul_model_card()
+    official = dl.load_fd002_official_test_eval()
+    expl = dl.load_fd002_rul_explanation()
+    if official is not None:
+        ui.section("Official One-time Test Evaluation")
+        ui.kpi_row(
+            [
+                {"label": "Test MAE", "value": f"{ui.fmt_num(official.get('mae'), 2)} cycles"},
+                {"label": "Test RMSE", "value": f"{ui.fmt_num(official.get('rmse'), 2)} cycles"},
+                {"label": "Test R²", "value": ui.fmt_num(official.get("r2"), 3)},
+                {"label": "Test engines", "value": f"{official.get('n_test_engines', 259):,}"},
+            ]
+        )
+        st.caption(
+            f"Selected model: {ui.fmt_model_name(official.get('selected_model', 'n/a'))}. "
+            "259 engines · evaluated once; RUL cap 125 cycles."
+        )
+    elif card is not None:
+        selected_name = card.get("selected_model", "—")
+        selected_row = next(
+            (m for m in (card.get("model_comparison") or []) if m.get("name") == selected_name),
+            {},
+        )
+        ui.section("Validation model metrics (official test unavailable)")
+        st.warning("Official test metrics are unavailable; showing validation metrics only.")
+        ui.kpi_row(
+            [
+                {"label": "Validation MAE", "value": f"{ui.fmt_num(selected_row.get('val_mae'), 2)} cycles"},
+                {"label": "Validation RMSE", "value": f"{ui.fmt_num(selected_row.get('val_rmse'), 2)} cycles"},
+                {"label": "Validation R²", "value": ui.fmt_num(selected_row.get("val_r2"), 3)},
+            ]
+        )
+    if card is not None:
+        comparison = card.get("model_comparison", []) or []
+        rows = [
+            {
+                "Model": ui.fmt_model_name(m.get("name", "")),
+                "Validation MAE": round(m.get("val_mae", 0.0), 3),
+                "Validation RMSE": round(m.get("val_rmse", 0.0), 3),
+                "Validation R²": round(m.get("val_r2", 0.0), 3),
+                "Engine RMSE mean": round(m.get("val_engine_rmse_mean", 0.0), 3),
+            }
+            for m in comparison
+        ]
+        ui.section("Validation Candidate Model Comparison")
+        ui.data_table(rows)
+    if expl is None:
+        ui.missing_artifact("FD002 SHAP summary", "reports/explainability/fd002_rul_shap_summary.json")
+    else:
+        ui.section("SHAP Explainability")
+        importance = expl.get("global_importance", []) or []
+        if importance:
+            count = st.slider(
+                "FD002 features to display",
+                min_value=1,
+                max_value=min(20, len(importance)),
+                value=min(10, len(importance)),
+                key="fd002_xai_global_feature_count",
+            )
+            top = importance[:count]
+            ui.AeroChartPanel(
+                title="FD002 global feature importance (mean |SHAP|)",
+                description="Saved SHAP attributions for the frozen FD002 RUL model.",
+                render_fn=lambda: charts.render(
+                    charts.bar_chart(
+                        "FD002 mean |SHAP|",
+                        [str(item["feature"]) for item in top][::-1],
+                        [float(item["mean_abs_shap"]) for item in top][::-1],
+                        x_title="Mean |SHAP|",
+                        y_title="Feature",
+                        horizontal=True,
+                        height=360,
+                    )
+                ),
+                show_table=False,
+            )
+        st.warning(
+            "SHAP associations describe the FD002 model; they do not establish causation "
+            "and are not an airworthiness determination."
+        )
+        ui.limitations_box(expl.get("limitations", []) or [], title="FD002 explainability limitations")
+    ui.freshness_badge(dl.REPORTS_DIR / "fd002_official_test_evaluation_v1.json", "FD002 official test freshness")
+    ui.freshness_badge(dl.REPORTS_DIR / "model_card_fd002_cp2.json", "FD002 RUL model card freshness")
+    ui.freshness_badge(dl.REPORTS_DIR / "explainability" / "fd002_rul_shap_summary.json", "FD002 SHAP freshness")
+
+
 def render() -> None:
     """Render the Explainability (SHAP) page."""
+    if ui.get_active_dataset() == "FD002":
+        _render_fd002()
+        return
     ui.AeroCommandHeader(
         title="Model Performance & Explainability",
         subtitle="Global and per-prediction feature attributions for the RUL model",

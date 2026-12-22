@@ -181,8 +181,109 @@ def _render_artefact() -> None:
             st.json(cfg)
 
 
+def _render_fd002() -> None:
+    ui.AeroCommandHeader(
+        title="Engine Health & RUL",
+        subtitle="FD002 one-time official test evaluation and validation model selection",
+        source_kinds=["nasa_fd002"],
+        status="Dataset status: NASA C-MAPSS FD002 simulated 6-regime",
+    )
+    official = dl.load_fd002_official_test_eval()
+    card = dl.load_fd002_rul_model_card()
+    if official is None:
+        st.warning("Official FD002 test evaluation is unavailable.")
+    else:
+        ui.section("One-time Official Test Evaluation")
+        ui.kpi_row(
+            [
+                {"label": "Test MAE", "value": f"{ui.fmt_num(official.get('mae'), 2)} cycles"},
+                {"label": "Test RMSE", "value": f"{ui.fmt_num(official.get('rmse'), 2)} cycles"},
+                {"label": "Test R²", "value": ui.fmt_num(official.get("r2"), 3)},
+                {"label": "Test bias", "value": f"{ui.fmt_num(official.get('bias'), 2)} cycles"},
+                {"label": "Median abs error", "value": f"{ui.fmt_num(official.get('abs_error_median'), 2)} cycles"},
+                {"label": "Max abs error", "value": f"{ui.fmt_num(official.get('abs_error_max'), 2)} cycles"},
+            ]
+        )
+        st.caption(
+            f"{official.get('n_test_engines', 259)} engines · RUL cap {official.get('rul_cap', 125)} · "
+            f"Selected model: {ui.fmt_model_name(official.get('selected_model', 'n/a'))}. "
+            "Evaluated exactly once after model selection."
+        )
+    if card is None:
+        ui.missing_artifact("FD002 RUL model card", "reports/model_card_fd002_cp2.json")
+        return
+
+    ui.section("Validation Model Comparison")
+    st.caption(
+        f"Selected model: {ui.fmt_model_name(card.get('selected_model', 'n/a'))} · "
+        "105 saved features · validation-only model selection."
+    )
+    comparison = card.get("model_comparison", []) or []
+    metric = st.selectbox(
+        "Compare candidates by validation metric",
+        ["val_rmse", "val_mae", "val_r2"],
+        format_func={"val_rmse": "Validation RMSE", "val_mae": "Validation MAE", "val_r2": "Validation R²"}.__getitem__,
+        key="fd002_rul_comparison_metric",
+    )
+    labels = [ui.fmt_model_name(m.get("name", "")) for m in comparison]
+    values = [round(float(m.get(metric, 0.0)), 4) for m in comparison]
+    ui.AeroChartPanel(
+        title=f"FD002 candidate models · {metric}",
+        description="Validation split only; this comparison did not use the official test set.",
+        render_fn=lambda: charts.render(
+            charts.bar_chart(metric, labels, values, x_title="Model", y_title=metric, height=320)
+        ),
+        show_table=False,
+    )
+    ui.data_table(
+        [
+            {
+                "Model": ui.fmt_model_name(m.get("name", "")),
+                "Val MAE": round(m.get("val_mae", 0.0), 3),
+                "Val RMSE": round(m.get("val_rmse", 0.0), 3),
+                "Val R²": round(m.get("val_r2", 0.0), 3),
+                "Engine RMSE mean": round(m.get("val_engine_rmse_mean", 0.0), 3),
+                "Truncated RMSE": round(m.get("val_truncated_rmse", 0.0), 3),
+            }
+            for m in comparison
+        ]
+    )
+
+    ui.section("Validation Residual Analysis")
+    residual = card.get("residual_analysis_selected_validation", {}) or {}
+    ui.kpi_row(
+        [
+            {"label": "Residual mean", "value": ui.fmt_num(residual.get("residual_mean"), 3)},
+            {"label": "Residual std", "value": ui.fmt_num(residual.get("residual_std"), 3)},
+            {"label": "Residual min", "value": ui.fmt_num(residual.get("residual_min"), 3)},
+            {"label": "Residual max", "value": ui.fmt_num(residual.get("residual_max"), 3)},
+        ]
+    )
+    buckets = residual.get("by_true_rul_bucket", {}) or {}
+    ui.data_table(
+        [
+            {"True RUL bucket": name, "N": row.get("n"), "Bias": round(row.get("bias", 0), 3), "MAE": round(row.get("mae", 0), 3)}
+            for name, row in buckets.items()
+        ]
+    )
+    ui.limitations_box(
+        [
+            "The official test metrics are a one-time result; no test per-engine error rows are fabricated.",
+            "Candidate model and residual metrics are validation-only.",
+            f"Training/validation rows: {card.get('n_train_rows', 'n/a')} / {card.get('n_val_rows', 'n/a')}.",
+            f"RUL cap: {card.get('rul_cap', 'n/a')} cycles.",
+        ],
+        title="FD002 RUL evaluation boundaries",
+    )
+    ui.freshness_badge(dl.REPORTS_DIR / "model_card_fd002_cp2.json", "FD002 RUL model card freshness")
+    ui.freshness_badge(dl.REPORTS_DIR / "fd002_official_test_evaluation_v1.json", "Official test freshness")
+
+
 def render() -> None:
     """Render the RUL Prediction & Explainability page."""
+    if ui.get_active_dataset() == "FD002":
+        _render_fd002()
+        return
     ui.AeroCommandHeader(
         title="Engine Health & RUL",
         subtitle="Held-out RUL model performance and engine-level test-error inspection",

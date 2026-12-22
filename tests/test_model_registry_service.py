@@ -211,3 +211,65 @@ class TestModelRegistryEntry:
         assert record["artifact_path"] == "models/test.pkl"
         assert record["training_date"] == "2026-01-01T00:00:00+00:00"
         assert record["notes"] == "test notes"
+
+
+class TestFD002ModelRegistryRegistration:
+    """Tests for FD002 RUL and Anomaly entries registered alongside FD001."""
+
+    @staticmethod
+    def _decode(raw):
+        return json.loads(raw) if isinstance(raw, str) else raw
+
+    def test_fd002_rul_v1_has_real_metrics_and_features(self, db) -> None:
+        service = ModelRegistryService(db)
+        service.register_saved_artefacts()
+
+        row = service.get_model_by_id_version("fd002_rul_v1", "1")
+        assert row is not None
+        assert row["model_name"] == "HistGradientBoosting"
+        assert row["algorithm"] == "HistGradientBoostingRegressor"
+
+        features = self._decode(row["features_json"])
+        assert len(features) == 105
+
+        metrics = self._decode(row["metrics_json"])
+        assert metrics["val_mae"] == pytest.approx(12.838635501674005, abs=1e-12)
+        assert metrics["val_rmse"] == pytest.approx(18.05257390745755, abs=1e-12)
+        assert metrics["val_r2"] == pytest.approx(0.8124821327289782, abs=1e-12)
+        assert metrics["test_mae"] == pytest.approx(19.516841343425668, abs=1e-12)
+        assert metrics["test_rmse"] == pytest.approx(28.543510610182878, abs=1e-12)
+        assert metrics["test_r2"] == pytest.approx(0.7182962342545395, abs=1e-12)
+        assert metrics["n_test_engines"] == 259
+
+        card = json.loads((REPORTS_DIR / "model_card_fd002_cp2.json").read_text(encoding="utf-8"))
+        assert self._decode(row["dataset_fingerprint"]) == card["dataset_fingerprint"]
+        assert Path(row["artifact_path"]).exists()
+
+    def test_fd002_anomaly_v1_has_real_stats_and_caveats(self, db) -> None:
+        service = ModelRegistryService(db)
+        service.register_saved_artefacts()
+
+        row = service.get_model_by_id_version("fd002_anomaly_v1", "1")
+        assert row is not None
+        assert row["model_name"] == "IsolationForest"
+        assert row["algorithm"] == "IsolationForest"
+
+        features = self._decode(row["features_json"])
+        assert len(features) == 105
+
+        metrics = self._decode(row["metrics_json"])
+        assert metrics["default_contamination"] == pytest.approx(0.05, abs=1e-12)
+        assert metrics["train_anomaly_rate"] == pytest.approx(0.050019729359608196, abs=1e-12)
+        assert metrics["val_anomaly_rate"] == pytest.approx(0.04486699138254028, abs=1e-12)
+        assert metrics["n_train_rows"] == 43083
+        assert metrics["n_val_rows"] == 10676
+        assert metrics["n_val_anomaly_candidates"] == 479
+
+        notes = row["notes"]
+        assert "not evaluated on official test" in notes
+        assert "sensor_10" in notes
+        assert "sensor_16" in notes
+
+        card = json.loads((REPORTS_DIR / "model_card_fd002_anomaly.json").read_text(encoding="utf-8"))
+        assert self._decode(row["dataset_fingerprint"]) == card["dataset_fingerprint"]
+        assert Path(row["artifact_path"]).exists()

@@ -241,8 +241,98 @@ def _render_sweep(card: dict[str, Any]) -> None:
         ui.data_table(rows)
 
 
+def _render_fd002() -> None:
+    ui.AeroCommandHeader(
+        title="Anomaly Analysis",
+        subtitle="Validation-only FD002 anomaly candidates",
+        source_kinds=["nasa_fd002"],
+        status="Dataset status: NASA C-MAPSS FD002 simulated 6-regime",
+    )
+    card = dl.load_fd002_anomaly_model_card()
+    if card is None:
+        ui.missing_artifact("FD002 anomaly model card", "reports/model_card_fd002_anomaly.json")
+        return
+    st.warning(
+        "Validation-only view: outputs are anomaly candidates, not confirmed faults. "
+        "The official FD002 test set was not evaluated for anomaly detection."
+    )
+    train = card.get("train_stats", {}) or {}
+    val = card.get("validation_stats", {}) or {}
+    contamination = card.get("contamination", (card.get("config") or {}).get("contamination", 0.05))
+    ui.kpi_row(
+        [
+            {"label": "Train rows", "value": f"{train.get('n_rows', 0):,}", "helper": f"{train.get('n_engines', 0)} engines"},
+            {"label": "Validation rows", "value": f"{val.get('n_rows', 0):,}", "helper": f"{val.get('n_engines', 0)} engines"},
+            {"label": "Validation candidates", "value": f"{val.get('n_anomaly_candidates', 0):,}", "helper": f"of {val.get('n_rows', 0):,} validation rows"},
+            {"label": "Contamination", "value": ui.fmt_num(contamination, 3), "helper": "Documented baseline"},
+            {
+                "label": "Threshold",
+                "value": (
+                    f"{card['threshold']:.2e}"
+                    if isinstance(card.get("threshold"), (int, float)) and 0 < abs(card["threshold"]) < 1e-4
+                    else ui.fmt_num(card.get("threshold"), 4)
+                ),
+            },
+            {"label": "Validation anomaly rate", "value": ui.fmt_pct((val.get("anomaly_rate") or 0) * 100, 2)},
+        ]
+    )
+    per_engine = dl.load_fd002_anomaly_per_engine()
+    if per_engine is None:
+        st.info("FD002 per-engine validation anomaly CSV is unavailable.")
+    else:
+        df = per_engine.copy()
+        df["Anomaly Rate (%)"] = (df["anomaly_rate"] * 100).round(3)
+        ui.AeroChartPanel(
+            title="Validation anomaly-rate distribution",
+            description="Per-engine descriptive anomaly rates across 52 validation engines.",
+            render_fn=lambda d: charts.render(
+                charts.histogram_chart(
+                    "Validation anomaly-rate distribution",
+                    d["Anomaly Rate (%)"].tolist(),
+                    x_title="Anomaly rate (%)",
+                    y_title="Engine count",
+                    bins=20,
+                    color=charts.AMBER,
+                    height=340,
+                )
+            ),
+            df=df,
+            show_table=False,
+        )
+        with st.expander("Per-engine validation anomaly evidence", expanded=False):
+            st.dataframe(
+                df.sort_values("Anomaly Rate (%)", ascending=False),
+                width="stretch",
+                hide_index=True,
+            )
+        ui.csv_export_button(df, "fd002_per_engine_validation_anomaly_rates.csv")
+    context = card.get("sensor_context", {}) or {}
+    top = context.get("top_sensors_among_flagged", {}) or {}
+    ui.section("Descriptive Sensor Context")
+    ui.data_table(
+        [{"Sensor/feature": name, "Flagged-row count": count} for name, count in sorted(top.items(), key=lambda item: item[1], reverse=True)]
+    )
+    st.caption(context.get("note", ""))
+    ui.limitations_box(
+        [
+            "Outputs are anomaly candidates (not confirmed faults).",
+            "The official FD002 test set was not evaluated.",
+            "No precision/recall claimed; no contamination sweep performed.",
+            "sensor_01, sensor_05, sensor_18, and sensor_19 are flat across all 6 operating regimes.",
+            "sensor_10 has discrete step artifacts with a z-score spike up to -51.9σ in Cluster 4.",
+            "sensor_16 varies only in Cluster 1; this can heavily influence sensor_16_lag1/diff1 and sensor_10_diff1 flags.",
+            *(card.get("limitations", []) or []),
+        ],
+        title="FD002 anomaly caveats",
+    )
+    ui.freshness_badge(dl.REPORTS_DIR / "model_card_fd002_anomaly.json", "FD002 anomaly model card freshness")
+
+
 def render() -> None:
     """Render the Anomaly Detection page."""
+    if ui.get_active_dataset() == "FD002":
+        _render_fd002()
+        return
     ui.AeroCommandHeader(
         title="Anomaly Analysis",
         subtitle="Unsupervised IsolationForest scoring of engine sensor data",

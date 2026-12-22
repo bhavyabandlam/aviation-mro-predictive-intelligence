@@ -62,7 +62,7 @@ def requirements() -> dict[str, str]:
 def test_pyproject_parses_and_has_core_metadata(pyproject: dict) -> None:
     project = pyproject["project"]
     assert project["name"] == "aviation-mro"
-    assert project["version"] == "1.0.0"
+    assert project["version"] == "1.1.0"
     assert project["requires-python"] == ">=3.13"
     assert project["readme"] == "README.md"
 

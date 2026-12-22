@@ -8,6 +8,28 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-22
+
+### Added
+
+- FD002 dashboard integration across executive, EDA, RUL, anomaly,
+  explainability, and provenance views (`src/dashboard/views/`,
+  `src/dashboard/components.py`, `src/dashboard/data_loader.py`,
+  `src/dashboard/app.py`).
+- FD002 RUL and anomaly model registry entries in
+  `src/aviation_mro/services/model_registry.py` with tests in
+  `tests/test_model_registry_service.py`.
+- Dashboard AppTest coverage for FD001 default behaviour and FD002 views
+  (`tests/test_dashboard_fd002.py`).
+
+### Fixed
+
+- Aligned FD001 RUL v2 paths, removed `sensor_6` from anomaly features, and
+  updated anomaly thresholds and `reports/anomaly_model_card.json` (PR #8).
+- Satisfied Ruff lint/format and Mypy checks across dashboard and service
+  modules, and added skip guards in `tests/conftest.py` for FD002 registry
+  tests when gitignored `.pkl` artefacts are absent.
+
 ## [1.0.0] - 2026-12-18
 
 ### Added

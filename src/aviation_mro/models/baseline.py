@@ -419,7 +419,7 @@ def plot_residuals(
     # Q-Q plot of residuals vs normal
     fig, ax = plt.subplots(figsize=(6, 4))
     if r.size > 2:
-        stats.probplot(r, dist="norm", plot=ax)  # type: ignore[call-overload]
+        stats.probplot(r, dist="norm", plot=ax)
     ax.set_title("Residual Q-Q Plot (vs Normal)")
     ax.set_xlabel("Theoretical quantiles")
     ax.set_ylabel("Sample quantiles")

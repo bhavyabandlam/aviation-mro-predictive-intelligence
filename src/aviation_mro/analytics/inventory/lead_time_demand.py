@@ -126,12 +126,12 @@ class LeadTimeDemandEstimator:
 
         for p in percentiles:
             if distribution == "normal":
-                val = stats.norm.ppf(p, loc=params["mean"], scale=params["std"])
+                val = float(stats.norm.ppf(p, loc=params["mean"], scale=params["std"]))
             elif distribution == "lognormal":
-                val = stats.lognorm.ppf(p, s=params["sigma"], scale=np.exp(params["mu"]))
+                val = float(stats.lognorm.ppf(p, s=params["sigma"], scale=np.exp(params["mu"])))
             else:
                 val = float("nan")
-            result[f"p{int(p * 100)}"] = float(val)
+            result[f"p{int(p * 100)}"] = val
 
         return result
 

@@ -56,8 +56,8 @@ ruff==0.17.4
 mypy==2.4.1
 # Type stubs (development / type-checking only): py.typed-compatible stubs so
 # `mypy src` is meaningful. Not required at runtime.
-pandas-stubs
-scipy-stubs
+pandas-stubs==3.1.2.261202
+scipy-stubs==1.18.1.3
 types-PyYAML
 pyarrow-stubs==20.0.0.20260819
 

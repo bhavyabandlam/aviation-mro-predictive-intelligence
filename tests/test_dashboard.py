@@ -114,6 +114,31 @@ class TestComponents:
         assert ui.fmt_pvalue(1.23e-226) == "1.23e-226"
         assert ui.fmt_pvalue(None) == "N/A"
 
+    def test_topbar_counts_fd001_and_fd002_artifacts(self) -> None:
+        from streamlit.testing.v1 import AppTest
+
+        def artifact_group(prefix: str, count: int, present: int) -> dict[str, dict[str, bool]]:
+            return {f"{prefix}-{index}": {"exists": index < present} for index in range(count)}
+
+        cases = ((4, 4, 3, 3, "7/7"), (4, 0, 3, 0, "0/7"))
+        for fd001_count, fd001_present, fd002_count, fd002_present, expected in cases:
+            code = (
+                "from dashboard import data_loader as _dl\n"
+                "_original_model_status = _dl.model_artifact_status\n"
+                "_original_fd002_status = _dl.fd002_artifact_status\n"
+                f"_dl.model_artifact_status = lambda: "
+                f"{artifact_group('fd001', fd001_count, fd001_present)!r}\n"
+                f"_dl.fd002_artifact_status = lambda: "
+                f"{artifact_group('fd002', fd002_count, fd002_present)!r}\n"
+                "from dashboard.components import AeroTopBar\n"
+                "AeroTopBar()\n"
+                "_dl.model_artifact_status = _original_model_status\n"
+                "_dl.fd002_artifact_status = _original_fd002_status\n"
+            )
+            at = AppTest.from_string(code, default_timeout=30).run()
+            assert not at.exception
+            assert any(expected in str(item.value) for item in at.markdown)
+
 
 # ---------------------------------------------------------------------------
 # Streamlit AppTest smoke tests
@@ -152,7 +177,13 @@ class TestStreamlitSmoke:
             script = (
                 f"import sys; sys.path.insert(0, r'{SRC}')\n"
                 f"from dashboard.views.{module} import render\n"
-                f"render()\n"
+                + (
+                    "from dashboard.views import provenance as _provenance\n"
+                    "_provenance._render_model_registry = lambda: None\n"
+                    if module == "provenance"
+                    else ""
+                )
+                + "render()\n"
             )
             at = AppTest.from_string(script, default_timeout=120)
             at.run()

@@ -11,7 +11,7 @@ from typing import Any
 
 import streamlit as st
 
-from dashboard import charts
+from dashboard import charts, cockpit
 from dashboard import components as ui
 from dashboard import data_loader as dl
 
@@ -181,13 +181,7 @@ def _render_artefact() -> None:
             st.json(cfg)
 
 
-def _render_fd002() -> None:
-    ui.AeroCommandHeader(
-        title="Engine Health & RUL",
-        subtitle="FD002 one-time official test evaluation and validation model selection",
-        source_kinds=["nasa_fd002"],
-        status="Dataset status: NASA C-MAPSS FD002 simulated 6-regime",
-    )
+def _render_fd002_diagnostics() -> None:
     official = dl.load_fd002_official_test_eval()
     card = dl.load_fd002_rul_model_card()
     if official is None:
@@ -305,17 +299,7 @@ def _render_fd002() -> None:
     )
 
 
-def render() -> None:
-    """Render the RUL Prediction & Explainability page."""
-    if ui.get_active_dataset() == "FD002":
-        _render_fd002()
-        return
-    ui.AeroCommandHeader(
-        title="Engine Health & RUL",
-        subtitle="Held-out RUL model performance and engine-level test-error inspection",
-        source_kinds=["nasa"],
-        status="Dataset status: NASA C-MAPSS FD001 simulated",
-    )
+def _render_fd001_diagnostics() -> None:
     card = dl.load_rul_model_card()
     if card is None:
         ui.missing_artifact("RUL model card", "reports/model_card_baseline_v2.json")
@@ -350,3 +334,24 @@ def render() -> None:
                 "The saved test results contain per-engine error aggregates, not "
                 "per-cycle predictions or live fleet telemetry."
             )
+
+
+def render() -> None:
+    """Render engine triage first, then saved RUL evaluation details."""
+    dataset = ui.get_active_dataset()
+    engine_id = ui.AeroCommandHeader(
+        title="Engine Health & RUL",
+        subtitle="Saved engine-cycle evidence and remaining-life evaluation",
+        source_kinds=["nasa_fd002" if dataset == "FD002" else "nasa"],
+        eyebrow="COMMAND CONSOLE / ENGINE HEALTH",
+        engine_options=cockpit.engine_options(dataset, "rul"),
+        engine_key=f"aero_engine_{dataset.lower()}_rul",
+    )
+    failure_tab, metrics_tab = st.tabs(["Failure Cockpit", "Model Diagnostics"])
+    with failure_tab:
+        cockpit.render_engine_cockpit(cockpit.build_engine_evidence(dataset, engine_id, "rul"))
+    with metrics_tab:
+        if dataset == "FD002":
+            _render_fd002_diagnostics()
+        else:
+            _render_fd001_diagnostics()

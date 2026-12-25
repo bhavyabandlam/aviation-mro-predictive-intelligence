@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
+import streamlit as st
 
 from aviation_mro.services.caching import ttl_cache
 
@@ -102,7 +103,7 @@ def load_parquet(path: Path) -> pd.DataFrame | None:
         return None
 
 
-@ttl_cache(ttl_seconds=300, max_size=2)
+@st.cache_data(ttl=300, show_spinner=False)
 def load_fd001_split(split: str) -> pd.DataFrame:
     """Load a cached raw FD001 split for observational dashboard exploration."""
     if split not in {"train", "test"}:
@@ -186,6 +187,7 @@ def load_future_buffer() -> pd.DataFrame | None:
 # ---------------------------------------------------------------------------
 # Model artefact loaders
 # ---------------------------------------------------------------------------
+@st.cache_resource(ttl=300, show_spinner=False)
 def load_rul_artifact() -> Any | None:
     """Load the RUL ``TrainingArtifacts`` bundle.
 
@@ -215,6 +217,7 @@ def load_rul_artifact() -> Any | None:
         return None
 
 
+@st.cache_resource(ttl=300, show_spinner=False)
 def load_anomaly_detector() -> Any | None:
     """Load the fitted IsolationForest anomaly detector, or ``None``."""
     path = MODELS_DIR / "anomaly_model.pkl"
@@ -263,7 +266,7 @@ FD002_DATA_DIR = DATA_DIR / "fd002"
 FD002_EDA_PLOTS_DIR = REPORTS_DIR / "eda_fd002" / "plots"
 
 
-@ttl_cache(ttl_seconds=300, max_size=2)
+@st.cache_data(ttl=300, show_spinner=False)
 def load_fd002_split(split: str) -> pd.DataFrame | None:
     """Load processed FD002 train or test parquet without modifying FD001."""
     if split not in {"train", "test"}:
@@ -308,6 +311,7 @@ def load_fd002_rul_explanation() -> dict[str, Any] | None:
     return load_json(REPORTS_DIR / "explainability" / "fd002_rul_shap_summary.json")
 
 
+@st.cache_resource(ttl=300, show_spinner=False)
 def load_fd002_rul_artifact() -> Any | None:
     """Load the frozen FD002 CP2 RUL bundle (includes condnorm/imputer/scaler)."""
     path = MODELS_DIR / "fd002_rul_cp2_selected_v1.pkl"
@@ -321,6 +325,7 @@ def load_fd002_rul_artifact() -> Any | None:
         return None
 
 
+@st.cache_resource(ttl=300, show_spinner=False)
 def load_fd002_anomaly_artifact() -> Any | None:
     """Load the frozen FD002 IsolationForest bundle (includes condnorm/imputer/scaler)."""
     path = MODELS_DIR / "fd002_anomaly_v1.pkl"

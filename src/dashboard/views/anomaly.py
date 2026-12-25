@@ -10,7 +10,7 @@ from typing import Any
 
 import streamlit as st
 
-from dashboard import charts
+from dashboard import charts, cockpit
 from dashboard import components as ui
 from dashboard import data_loader as dl
 
@@ -240,13 +240,7 @@ def _render_sweep(card: dict[str, Any]) -> None:
         ui.data_table(rows)
 
 
-def _render_fd002() -> None:
-    ui.AeroCommandHeader(
-        title="Anomaly Analysis",
-        subtitle="Validation-only FD002 anomaly candidates",
-        source_kinds=["nasa_fd002"],
-        status="Dataset status: NASA C-MAPSS FD002 simulated 6-regime",
-    )
+def _render_fd002_diagnostics() -> None:
     card = dl.load_fd002_anomaly_model_card()
     if card is None:
         ui.missing_artifact("FD002 anomaly model card", "reports/model_card_fd002_anomaly.json")
@@ -358,17 +352,7 @@ def _render_fd002() -> None:
     )
 
 
-def render() -> None:
-    """Render the Anomaly Detection page."""
-    if ui.get_active_dataset() == "FD002":
-        _render_fd002()
-        return
-    ui.AeroCommandHeader(
-        title="Anomaly Analysis",
-        subtitle="Unsupervised IsolationForest scoring of engine sensor data",
-        source_kinds=["nasa"],
-        status="Dataset status: NASA C-MAPSS FD001 simulated",
-    )
+def _render_fd001_diagnostics() -> None:
     card = dl.load_anomaly_model_card()
     if card is None:
         ui.missing_artifact("anomaly model card", "reports/anomaly_model_card.json")
@@ -428,3 +412,24 @@ def render() -> None:
             "All business figures are synthetic and not real airline records.",
         ]
     )
+
+
+def render() -> None:
+    """Render engine triage first, then saved anomaly diagnostics."""
+    dataset = ui.get_active_dataset()
+    engine_id = ui.AeroCommandHeader(
+        title="Anomaly Analysis",
+        subtitle="Saved anomaly review evidence · candidates are not confirmed faults",
+        source_kinds=["nasa_fd002" if dataset == "FD002" else "nasa"],
+        eyebrow="COMMAND CONSOLE / ANOMALY REVIEW",
+        engine_options=cockpit.engine_options(dataset, "anomaly"),
+        engine_key=f"aero_engine_{dataset.lower()}_anomaly",
+    )
+    failure_tab, diagnostics_tab = st.tabs(["Failure Cockpit", "Model Diagnostics"])
+    with failure_tab:
+        cockpit.render_engine_cockpit(cockpit.build_engine_evidence(dataset, engine_id, "anomaly"))
+    with diagnostics_tab:
+        if dataset == "FD002":
+            _render_fd002_diagnostics()
+        else:
+            _render_fd001_diagnostics()

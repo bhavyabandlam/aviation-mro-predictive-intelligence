@@ -313,7 +313,7 @@ class TestSharedChartBuilders:
         assert list(fig.data[0].y) == [1.0, 2.0]
         assert list(fig.data[1].y) == [3.0, 4.0]
 
-    def test_plotly_modebar_is_available_on_hover(self, monkeypatch) -> None:
+    def test_plotly_modebar_is_hidden_by_default(self, monkeypatch) -> None:
         import plotly.graph_objects as go
         import streamlit as st
 
@@ -328,7 +328,7 @@ class TestSharedChartBuilders:
 
         render(go.Figure())
 
-        assert calls[0][1]["config"]["displayModeBar"] == "hover"
+        assert calls[0][1]["config"]["displayModeBar"] is False
         assert calls[0][1]["config"]["responsive"] is True
 
 
@@ -453,8 +453,8 @@ class TestResponsivePresentation:
     def test_theme_contains_mobile_and_tablet_layout_rules(self) -> None:
         from dashboard.theme import _CSS
 
-        assert "@media (max-width: 1050px)" in _CSS
-        assert "@media (max-width: 650px)" in _CSS
+        assert "@media (min-width: 1024px) and (max-width: 1099px)" in _CSS
+        assert "@media (max-width: 639px)" in _CSS
         assert "flex: 1 1 100% !important" in _CSS
         assert "overflow-x: auto" in _CSS
 

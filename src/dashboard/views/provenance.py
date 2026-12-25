@@ -302,10 +302,15 @@ def _render_model_registry() -> None:
 
 def render() -> None:
     """Render the Data Provenance & Sources page."""
+    active_dataset = ui.get_active_dataset()
     ui.AeroCommandHeader(
         title="Data Sources & Model Registry",
-        subtitle="Where every dataset and model artefact comes from, and how it is reproduced",
-        source_kinds=["mixed"],
+        subtitle=(
+            "FD002 six-regime + synthetic MRO sources"
+            if active_dataset == "FD002"
+            else "FD001 single-regime + synthetic MRO sources"
+        ),
+        source_kinds=["mixed_fd002" if active_dataset == "FD002" else "mixed"],
         status="Dataset status: Mixed sources",
     )
     source_catalog = _load_source_catalog()

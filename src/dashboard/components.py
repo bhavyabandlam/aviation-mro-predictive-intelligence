@@ -6,12 +6,15 @@ and never invent values: callers pass in numbers read from saved artefacts.
 
 from __future__ import annotations
 
+import base64
 import logging
 import math
 import re
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
+from textwrap import dedent
 from typing import Any, cast
 
 import pandas as pd
@@ -22,11 +25,11 @@ from aviation_mro.reporting import (
     export_figure_png,
     export_report,
 )
-from dashboard.theme import CYAN
+from dashboard.theme import BLUE, CRITICAL, CYAN, WARNING
 
-NASA_COLOUR = "#4B8DFF"
-SYNTH_COLOUR = "#32C59B"
-WARN_COLOUR = "#E7AE62"
+NASA_COLOUR = BLUE
+SYNTH_COLOUR = BLUE
+WARN_COLOUR = WARNING
 LOGGER = logging.getLogger(__name__)
 
 __all__ = [
@@ -72,6 +75,10 @@ __all__ = [
     "AeroChartPanel",
     "AeroSectionHeader",
     "AeroStatusBadge",
+    "AeroSensorDriverCard",
+    "AeroTriageCard",
+    "AeroRulLegend",
+    "AeroTurbofanCutaway",
     "AeroDataTable",
     "AeroProvenanceNotice",
     "AeroProvenanceFooter",
@@ -397,6 +404,7 @@ def taxonomy_chip(label: str, kind: str = "neutral") -> None:
         "neutral": "#697D94",
         "warn": WARN_COLOUR,
         "ok": SYNTH_COLOUR,
+        "bad": CRITICAL,
     }
     colour = colours.get(kind, colours["neutral"])
     st.markdown(
@@ -633,7 +641,7 @@ def AeroSidebarStatus() -> None:
     """Render compact dataset/model status near the bottom of the sidebar."""
     from dashboard import data_loader as dl
 
-    status = dl.model_artifact_status()
+    status = {**dl.model_artifact_status(), **dl.fd002_artifact_status()}
     present = sum(1 for info in status.values() if info.get("exists"))
     with st.sidebar:
         st.markdown(
@@ -651,14 +659,66 @@ def AeroCommandHeader(
     meta: str = "",
     status: str = "",
     eyebrow: str = "AEROCORE OS / ANALYTICS WORKSPACE",
-) -> None:
+    engine_options: Sequence[str] | None = None,
+    engine_key: str = "aerocore_engine_id",
+) -> str | None:
     """Consistent page title, brief context and provenance badges.
 
     Always calls ``st.title`` so the page title is registered for
     accessibility/tests.
     """
-    if source_kinds:
-        title_col, source_col = st.columns([3, 1], gap="large")
+    is_dataset_view = bool(
+        source_kinds
+        and any(kind in {"nasa", "nasa_fd002", "mixed", "mixed_fd002"} for kind in source_kinds)
+    )
+    selected_engine: str | None = None
+    active_dataset = get_active_dataset() if is_dataset_view else None
+    dataset_widget_key = (
+        f"aerocore_dataset_selector_{re.sub(r'[^a-z0-9]+', '_', title.lower()).strip('_')}"
+    )
+    if is_dataset_view:
+        with st.container(key="aero-command-header"):
+            title_col, controls_col = st.columns([1.25, 1], gap="medium")
+            with title_col:
+                if eyebrow:
+                    st.markdown(
+                        f'<div class="aero-page-eyebrow">{escape(eyebrow)}</div>',
+                        unsafe_allow_html=True,
+                    )
+                st.title(title)
+                if subtitle:
+                    st.caption(f"NASA C-MAPSS {active_dataset} · {subtitle}")
+            with controls_col:
+                control_columns = st.columns(3 if engine_options else 2, gap="small")
+                with control_columns[0]:
+                    active_dataset = AeroDatasetSelector(dataset_widget_key)
+                regime = (
+                    "FD002 · 6 Regimes · CondNorm"
+                    if active_dataset == "FD002"
+                    else "FD001 · 1 Regime"
+                )
+                with control_columns[1]:
+                    st.markdown(
+                        f'<div class="aero-regime-badge {active_dataset.lower()}" '
+                        'role="status" aria-label="Operating regime">'
+                        f"{escape(regime)}</div>",
+                        unsafe_allow_html=True,
+                    )
+                if engine_options:
+                    options = [str(option) for option in engine_options]
+                    current = str(st.session_state.get(engine_key, options[0]))
+                    if current not in options:
+                        st.session_state[engine_key] = options[0]
+                    with control_columns[2]:
+                        selected_engine = st.selectbox(
+                            "Engine ID",
+                            options,
+                            format_func=lambda value: f"Engine {value}",
+                            key=engine_key,
+                            label_visibility="collapsed",
+                        )
+    elif source_kinds:
+        title_col, source_col = st.columns([2.5, 1.5], gap="medium")
         with title_col:
             if eyebrow:
                 st.markdown(
@@ -684,6 +744,7 @@ def AeroCommandHeader(
         st.caption(meta)
     if status and not status.lower().startswith("dataset status:"):
         st.caption(status)
+    return selected_engine
 
 
 def AeroHero(
@@ -801,6 +862,304 @@ def AeroSensorGroup(title: str, items: list[str], accent: str = CYAN) -> None:
         f'<span>{escape(title)}</span><span class="aero-sensor-count">{len(items)}</span>'
         "</div>"
         f"{content}</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def AeroSensorDriverCard(
+    channel: str,
+    feature: str,
+    importance: float,
+    baseline_average: float | None,
+    selected_average: float | None,
+    normalized: bool = False,
+    rank: int = 1,
+    share_percent: float | None = None,
+    training_low: float | None = None,
+    training_high: float | None = None,
+    range_label: str = "Training p5–p95",
+) -> None:
+    """Render a saved SHAP driver with train-range-scaled observations."""
+    baseline_text = "—" if baseline_average is None else f"{baseline_average:,.3f}"
+    selected_text = "—" if selected_average is None else f"{selected_average:,.3f}"
+    delta: float | None = None
+    baseline_height = selected_height = 0.0
+    if baseline_average is not None and selected_average is not None:
+        displayed_baseline = float(baseline_text.replace(",", ""))
+        displayed_selected = float(selected_text.replace(",", ""))
+        delta = round(displayed_selected - displayed_baseline, 3)
+        if training_low is not None and training_high is not None and training_high > training_low:
+            domain_width = training_high - training_low
+            baseline_height = min(
+                100.0, max(0.0, (displayed_baseline - training_low) / domain_width * 100)
+            )
+            selected_height = min(
+                100.0, max(0.0, (displayed_selected - training_low) / domain_width * 100)
+            )
+    delta_text = "Unavailable" if delta is None else f"{delta:+,.3f}"
+    accent = "#F26D5B" if rank == 1 else "#F5B041" if rank == 2 else "#4D9BFF"
+    share_value = (
+        min(100.0, max(0.0, share_percent))
+        if share_percent is not None and math.isfinite(share_percent)
+        else None
+    )
+    ring_length = 2 * math.pi * 15
+    ring_progress = ring_length * (share_value or 0.0) / 100.0
+    share_text = "—" if share_value is None else f"{share_value:.1f}%"
+    low_text = "—" if training_low is None else f"{training_low:,.3f}"
+    high_text = "—" if training_high is None else f"{training_high:,.3f}"
+    baseline_bar = (
+        f'<i style="height:{baseline_height:.1f}%" '
+        f'title="Baseline average {escape(baseline_text)}"></i>'
+        if baseline_average is not None and training_low is not None and training_high is not None
+        else '<i class="unavailable" aria-label="Baseline range unavailable"></i>'
+    )
+    selected_bar = (
+        f'<i style="height:{selected_height:.1f}%" '
+        f'title="Selected average {escape(selected_text)}"></i>'
+        if selected_average is not None and training_low is not None and training_high is not None
+        else '<i class="unavailable" aria-label="Selected range unavailable"></i>'
+    )
+    st.markdown(
+        dedent(
+            f"""
+            <div class="ac-driver-card" style="--aero-accent:{accent}">
+              <div class="ac-driver-heading">
+                <div><strong>{escape(channel)}</strong><small>{escape(feature)}</small></div>
+                <span class="ac-driver-rank">#{rank}</span>
+              </div>
+              <div class="ac-driver-visuals">
+                <div class="ac-shap-share" role="img" aria-label="SHAP share {escape(share_text)}">
+                  <svg viewBox="0 0 40 40" aria-hidden="true">
+                    <circle class="track" cx="20" cy="20" r="15"></circle>
+                    <circle class="value" cx="20" cy="20" r="15"
+                      stroke-dasharray="{ring_progress:.2f} {ring_length:.2f}"></circle>
+                  </svg><b>{escape(share_text)}</b><small>SHAP</small>
+                </div>
+                <div class="ac-driver-bars" role="img" aria-label="Baseline average
+                  {escape(baseline_text)}, selected average {escape(selected_text)}">
+                  <div class="ac-driver-bar">
+                    <b>{escape(baseline_text)}</b><span>{baseline_bar}</span><small>Baseline</small>
+                  </div>
+                  <div class="ac-driver-bar">
+                    <b>{escape(selected_text)}</b><span>{selected_bar}</span><small>Selected</small>
+                  </div>
+                </div>
+              </div>
+              <div class="ac-driver-footer">
+                <span>{escape(range_label)} · {escape(low_text)}–{escape(high_text)}</span>
+                <b>{escape(delta_text)}</b>
+              </div>
+            </div>
+            """
+        ).strip(),
+        unsafe_allow_html=True,
+    )
+
+
+def AeroTriageCard(
+    label: str,
+    value: str,
+    status: str,
+    detail: str,
+    progress: float | None = None,
+    accent: str = "#4D9BFF",
+    progress_label: str | None = None,
+    metrics: Sequence[tuple[str, str]] | None = None,
+    observed_delta: float | None = None,
+) -> None:
+    """Render an artifact-backed engine triage headline."""
+    accent_css = accent if accent.startswith("#") else "#4D9BFF"
+    rul_progress = (
+        min(1.0, max(0.0, progress))
+        if progress is not None and math.isfinite(progress) and progress_label == "Elapsed progress"
+        else None
+    )
+    gauge_markup = ""
+    if rul_progress is not None:
+        arc_length = math.pi * 46
+        dash_length = arc_length * rul_progress
+        delta_markup = (
+            f'<small class="ac-rul-delta">Δ observed {observed_delta:+.1f} cycles</small>'
+            if observed_delta is not None and math.isfinite(observed_delta)
+            else ""
+        )
+        gauge_markup = (
+            '<div class="ac-rul-hero-main">'
+            '<svg class="ac-life-gauge" viewBox="0 0 100 58" role="img" '
+            f'aria-label="Elapsed life {rul_progress * 100:.1f}%">'
+            '<path class="track" d="M 4 54 A 46 46 0 0 1 96 54"/>'
+            f'<path class="progress" d="M 4 54 A 46 46 0 0 1 96 54" '
+            f'stroke-dasharray="{dash_length:.2f} {arc_length:.2f}"/>'
+            "</svg>"
+            f'<div class="ac-rul-hero-value">{escape(value)}</div>'
+            f'<span class="ac-rul-status">'
+            f"{escape(status if status else 'Saved predicted RUL')}</span>"
+            f"{delta_markup}</div>"
+        )
+    else:
+        progress_markup = ""
+        if progress is not None and math.isfinite(progress):
+            percentage = min(100.0, max(0.0, progress * 100.0))
+            progress_markup = (
+                '<div class="aero-triage-progress-meta">'
+                f"<span>{escape(progress_label or label)}</span>"
+                f"<b>{percentage:.1f}%</b></div>"
+                '<div class="aero-triage-progress" role="progressbar" '
+                f'aria-label="{escape(label)}" aria-valuemin="0" aria-valuemax="100" '
+                f'aria-valuenow="{percentage:.1f}" '
+                f'aria-valuetext="{escape(progress_label or label)}">'
+                f'<span style="width:{percentage:.1f}%"></span></div>'
+            )
+        gauge_markup = (
+            '<div class="ac-rul-hero-main ac-rul-hero-no-gauge">'
+            f'<div class="ac-rul-hero-value">{escape(value)}</div>'
+            f'<span class="ac-rul-status">{escape(status)}</span></div>'
+            f"{progress_markup}"
+        )
+    metrics_markup = ""
+    if metrics:
+        metrics_markup = '<div class="aero-triage-metrics">'
+        metrics_markup += "".join(
+            '<div class="aero-triage-metric">'
+            f"<span>{escape(metric_label)}</span><b>{escape(metric_value)}</b></div>"
+            for metric_label, metric_value in metrics
+        )
+        metrics_markup += "</div>"
+    st.markdown(
+        f'<div class="aero-triage-card" style="--aero-accent:{accent_css}">'
+        f'<div class="aero-triage-label">{escape(label)}</div>'
+        f"{gauge_markup}"
+        f"{metrics_markup}"
+        f'<div class="aero-triage-detail" title="{escape(detail)}">{escape(detail)}</div>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def AeroRulLegend(observed: bool) -> None:
+    """Render the compact key for the saved cycle-horizon bar."""
+    observed_item = (
+        '<span class="aero-rul-legend-item">'
+        '<i class="observed" aria-hidden="true"></i>Observed EoL</span>'
+        if observed
+        else ""
+    )
+    st.markdown(
+        '<div class="aero-rul-legend" role="group" aria-label="RUL horizon legend">'
+        '<span class="aero-rul-legend-item">'
+        '<i class="elapsed" aria-hidden="true"></i>Elapsed</span>'
+        '<span class="aero-rul-legend-item">'
+        '<i class="predicted" aria-hidden="true"></i>Predicted RUL</span>'
+        f"{observed_item}</div>",
+        unsafe_allow_html=True,
+    )
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def _cutaway_data_uri(image_path: Path) -> str | None:
+    """Read and encode the optional local cutaway image for offline rendering."""
+    try:
+        if not image_path.is_file():
+            return None
+        encoded = base64.b64encode(image_path.read_bytes()).decode("ascii")
+        return f"data:image/webp;base64,{encoded}"
+    except OSError as exc:
+        LOGGER.warning("Could not read turbofan cutaway %s: %s", image_path, exc)
+        return None
+
+
+def AeroTurbofanCutaway(channels: Sequence[str]) -> None:
+    """Render a replaceable local cutaway image or an offline SVG reference."""
+    image_path = Path(__file__).parent / "assets" / "turbofan_cutaway.webp"
+    image_uri = _cutaway_data_uri(image_path)
+    if image_uri is not None:
+        graphic = (
+            f'<img class="ac-cutaway-image" src="{image_uri}" '
+            'alt="C-MAPSS reference turbofan cutaway">'
+        )
+        caption = "C-MAPSS reference cutaway · not live CAD"
+    else:
+        positions = [(190, 170, 140), (370, 140, 370), (550, 170, 610)]
+        accents = ("#F26D5B", "#F5B041", "#4D9BFF")
+        callouts = zip(channels[:3], positions, accents, strict=False)
+        pins = "".join(
+            f'<g class="aero-cutaway-pin" style="color:{accent}">'
+            f'<path d="M{x1} 66 L{x1} {y1} L{x2} {y1}" />'
+            f'<circle cx="{x1}" cy="{y1}" r="4" filter="url(#aero-pin-glow)" />'
+            "</g>"
+            for _channel, (x1, y1, x2), accent in callouts
+        )
+        svg = (
+            '<svg class="ac-cutaway-svg aero-cutaway" viewBox="0 0 760 310" role="img" '
+            'aria-label="Representative technical turbofan cutaway schematic" '
+            'xmlns="http://www.w3.org/2000/svg">'
+            "<defs>"
+            '<linearGradient id="aero-metal" x1="0" x2="0" y1="0" y2="1">'
+            '<stop offset="0" stop-color="#21334A"/><stop offset="1" stop-color="#111E30"/>'
+            "</linearGradient>"
+            '<linearGradient id="aero-core" x1="0" x2="1">'
+            '<stop offset="0" stop-color="#17263A"/><stop offset=".55" stop-color="#253B52"/>'
+            '<stop offset="1" stop-color="#101A29"/></linearGradient>'
+            '<pattern id="aero-grid" width="24" height="24" patternUnits="userSpaceOnUse">'
+            '<path d="M24 0H0V24" fill="none" stroke="#71839A" stroke-opacity=".08" '
+            'stroke-width=".7"/></pattern>'
+            '<filter id="aero-pin-glow" x="-100%" y="-100%" width="300%" height="300%">'
+            '<feGaussianBlur stdDeviation="2" result="glow"/>'
+            '<feMerge><feMergeNode in="glow"/><feMergeNode in="SourceGraphic"/></feMerge>'
+            "</filter>"
+            "</defs>"
+            '<rect width="760" height="310" rx="14" fill="#080E19"/>'
+            '<rect width="760" height="310" rx="14" fill="url(#aero-grid)"/>'
+            '<path d="M62 112 Q95 86 147 91 L599 104 Q651 112 700 150 L700 178 '
+            'Q650 207 599 214 L147 226 Q92 230 62 202 Z" fill="url(#aero-metal)" '
+            'stroke="#60748D" stroke-opacity=".7" stroke-width="1.5"/>'
+            '<path d="M76 128 Q116 109 155 112 L600 121 Q640 127 675 151 L675 176 '
+            'Q640 196 600 201 L155 210 Q112 213 76 189 Z" fill="none" '
+            'stroke="#4D9BFF" stroke-opacity=".55" stroke-width="2"/>'
+            '<path d="M90 151 H674" stroke="#8293A8" stroke-opacity=".25" '
+            'stroke-dasharray="4 7"/>'
+            '<circle cx="142" cy="164" r="52" fill="#0B1421" stroke="#8EA0B5" '
+            'stroke-opacity=".8" stroke-width="2"/>'
+            '<circle cx="142" cy="164" r="8" fill="#91A2B8"/>'
+            '<path d="M142 111 Q155 134 147 157 M193 164 Q169 174 150 168 '
+            "M142 216 Q130 191 138 171 M91 164 Q116 154 134 160 M106 128 Q132 142 138 158 "
+            'M178 127 Q155 145 148 158 M178 201 Q154 185 147 170 M105 200 Q128 183 136 169" '
+            'fill="none" stroke="#B6C5D6" stroke-width="4" stroke-linecap="round"/>'
+            '<path d="M224 124 L244 139 L224 151 L244 164 L224 177 L244 190 L224 204" '
+            'fill="none" stroke="#91A2B8" stroke-width="3"/>'
+            '<path d="M267 124 L287 139 L267 151 L287 164 L267 177 L287 190 L267 204" '
+            'fill="none" stroke="#91A2B8" stroke-width="3"/>'
+            '<path d="M310 124 L330 139 L310 151 L330 164 L310 177 L330 190 L310 204" '
+            'fill="none" stroke="#91A2B8" stroke-width="3"/>'
+            '<path d="M357 130 Q393 112 430 130 L440 164 L430 198 Q393 216 357 198 '
+            'L347 164 Z" fill="url(#aero-core)" stroke="#F5B041" stroke-opacity=".65" '
+            'stroke-width="2"/>'
+            '<path d="M367 144 Q393 129 421 144 L429 164 L421 184 Q393 199 367 184 '
+            'L359 164 Z" fill="#351F20" stroke="#F26D5B" stroke-opacity=".8"/>'
+            '<path d="M386 151 L402 164 L386 177" fill="none" stroke="#F5B041" '
+            'stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'
+            '<path d="M465 125 L482 143 L465 157 L482 171 L465 187 L482 203" '
+            'fill="none" stroke="#A7B6C7" stroke-width="3"/>'
+            '<path d="M505 125 L522 143 L505 157 L522 171 L505 187 L522 203" '
+            'fill="none" stroke="#A7B6C7" stroke-width="3"/>'
+            '<path d="M542 136 L569 147 L547 158 L573 169 L542 185" fill="none" '
+            'stroke="#91A2B8" stroke-width="2.5"/>'
+            '<path d="M601 128 L644 150 L601 157 M601 200 L644 178 L601 171" fill="none" '
+            'stroke="#91A2B8" stroke-width="2"/>'
+            f"{pins}</svg>"
+        )
+        graphic = svg
+        caption = "Representative inline schematic · not live CAD"
+    st.markdown(
+        dedent(
+            f"""
+            <div class="ac-cutaway-well">
+              {graphic}
+              <div class="ac-cutaway-caption">{escape(caption)}</div>
+            </div>
+            """
+        ).strip(),
         unsafe_allow_html=True,
     )
 
@@ -927,7 +1286,13 @@ def AeroProvenanceNotice(message: str) -> None:
 def AeroEmptyState(message: str) -> None:
     """Render an explicit empty state (no chart, no table)."""
     st.markdown(
-        f'<div class="aero-empty">{escape(message)}</div>',
+        '<div class="aero-empty" role="status">'
+        '<svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" '
+        'fill="none" xmlns="http://www.w3.org/2000/svg">'
+        '<circle cx="10" cy="10" r="7.25" stroke="currentColor" stroke-width="1.5"/>'
+        '<path d="M10 6.5v4M10 13.5h.01" stroke="currentColor" '
+        'stroke-width="1.5" stroke-linecap="round"/></svg>'
+        f"<span>{escape(message)}</span></div>",
         unsafe_allow_html=True,
     )
 
@@ -939,7 +1304,7 @@ def AeroTopBar() -> None:
     """
     from dashboard import data_loader as dl
 
-    status = dl.model_artifact_status()
+    status = {**dl.model_artifact_status(), **dl.fd002_artifact_status()}
     present = sum(1 for info in status.values() if info.get("exists"))
     st.markdown(
         '<div class="aero-topbar">'
@@ -975,22 +1340,31 @@ def get_active_dataset() -> str:
     return value if value in SUPPORTED_DATASETS else "FD001"
 
 
-def AeroDatasetSelector() -> str:
-    """Render a compact FD001 / FD002 selector inside the sidebar."""
+def _persist_dataset_selection(widget_key: str) -> None:
+    selected = str(st.session_state.get(widget_key, "")).upper()
+    if selected in SUPPORTED_DATASETS:
+        st.session_state[DATASET_STATE_KEY] = selected
+
+
+def AeroDatasetSelector(widget_key: str = "aerocore_dataset_selector") -> str:
+    """Render the shared, accessible FD001 / FD002 command-header control."""
     current = get_active_dataset()
-    idx = SUPPORTED_DATASETS.index(current)
-    with st.sidebar:
-        st.markdown('<div class="aero-nav-group">Benchmark Dataset</div>', unsafe_allow_html=True)
-        selected = st.radio(
-            "Benchmark dataset",
-            options=list(SUPPORTED_DATASETS),
-            index=idx,
-            horizontal=True,
-            key=DATASET_STATE_KEY,
-            label_visibility="collapsed",
-            help=(
-                "Switches Engine Health, EDA, Anomaly, Explainability, and Registry views. "
-                "Forecasting, Inventory, and Financial stay synthetic MRO data."
-            ),
-        )
-    return str(selected)
+    if st.session_state.get(widget_key) != current:
+        st.session_state[widget_key] = current
+    selected = st.segmented_control(
+        "Benchmark dataset",
+        options=list(SUPPORTED_DATASETS),
+        key=widget_key,
+        on_change=_persist_dataset_selection,
+        args=(widget_key,),
+        label_visibility="collapsed",
+        help=(
+            "Switches between the single-regime FD001 and six-regime FD002 benchmark. "
+            "Synthetic MRO planning views are unchanged."
+        ),
+        width="stretch",
+    )
+    if selected in SUPPORTED_DATASETS:
+        st.session_state[DATASET_STATE_KEY] = selected
+        return selected
+    return current

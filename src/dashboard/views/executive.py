@@ -12,7 +12,7 @@ from typing import Any
 import pandas as pd
 import streamlit as st
 
-from dashboard import charts
+from dashboard import charts, cockpit
 from dashboard import components as ui
 from dashboard import data_loader as dl
 
@@ -90,15 +90,8 @@ def _build_financial_summary(fin: dict[str, Any] | None) -> dict[str, Any]:
     }
 
 
-def _render_fd002_overview() -> None:
-    """Render the Executive Overview for NASA C-MAPSS FD002 (6 regimes)."""
-    ui.AeroCommandHeader(
-        title="Executive Overview",
-        subtitle="Saved FD002 6-regime engine-health results and synthetic MRO planning indicators",
-        source_kinds=["mixed_fd002"],
-        eyebrow="COMMAND CONSOLE / PORTFOLIO SUMMARY",
-    )
-
+def _render_fd002_portfolio() -> None:
+    """Render saved FD002 portfolio metrics and supporting evidence."""
     rul_card = dl.load_fd002_rul_model_card()
     test_eval = dl.load_fd002_official_test_eval()
     anom_card = dl.load_fd002_anomaly_model_card()
@@ -260,12 +253,6 @@ def _render_fd002_overview() -> None:
             ],
             columns=3,
         )
-        registry_status = dl.fd002_artifact_status()
-        present_count = sum(1 for info in registry_status.values() if info.get("exists"))
-        ui.AeroStatusBadge(
-            f"Saved FD002 model artefacts: {present_count}/{len(registry_status)} present",
-            "ok" if present_count == len(registry_status) else "warn",
-        )
         ui.limitations_box(
             [
                 "FD002 values come from NASA C-MAPSS simulated 6-regime degradation data.",
@@ -284,18 +271,8 @@ def _render_fd002_overview() -> None:
         )
 
 
-def render() -> None:
-    """Render the Executive Overview."""
-    if ui.get_active_dataset() == "FD002":
-        _render_fd002_overview()
-        return
-    ui.AeroCommandHeader(
-        title="Executive Overview",
-        subtitle="Saved engine-health results and synthetic MRO planning indicators",
-        source_kinds=["mixed"],
-        eyebrow="COMMAND CONSOLE / PORTFOLIO SUMMARY",
-    )
-
+def _render_fd001_portfolio() -> None:
+    """Render saved FD001 portfolio metrics and supporting evidence."""
     rul = _build_rul_summary(dl.load_rul_model_card())
     anomaly = _build_anomaly_summary(dl.load_anomaly_model_card())
     forecast = _build_forecast_summary(dl.load_forecast_results())
@@ -518,16 +495,41 @@ def render() -> None:
             ],
             columns=3,
         )
-        registry_status = dl.model_artifact_status()
-        present_count = sum(1 for info in registry_status.values() if info.get("exists"))
-        ui.AeroStatusBadge(
-            f"Saved model artefacts: {present_count}/{len(registry_status)} present",
-            "ok" if present_count == len(registry_status) else "warn",
-        )
         ui.limitations_box(
             [
                 "FD001 values come from NASA C-MAPSS simulated degradation data.",
                 "MRO demand, inventory, and financial values are synthetic.",
                 "Predicted RUL is an analytics estimate, not an airworthiness determination.",
             ]
+        )
+
+
+def render() -> None:
+    """Render the executive cockpit first, then secondary portfolio metrics."""
+    dataset = ui.get_active_dataset()
+    options = cockpit.engine_options(dataset, "executive")
+    engine_id = ui.AeroCommandHeader(
+        title="Executive Overview",
+        subtitle="Saved engine-health evidence · portfolio decision support",
+        source_kinds=["nasa_fd002" if dataset == "FD002" else "nasa"],
+        eyebrow="COMMAND CONSOLE / EXECUTIVE",
+        engine_options=options,
+        engine_key=f"aero_engine_{dataset.lower()}_executive",
+    )
+    selected_view = st.segmented_control(
+        "Executive view",
+        ["Failure Cockpit", "Portfolio Metrics"],
+        default="Failure Cockpit",
+        key="aero_executive_view",
+        label_visibility="collapsed",
+        width="stretch",
+    )
+    if selected_view == "Portfolio Metrics":
+        if dataset == "FD002":
+            _render_fd002_portfolio()
+        else:
+            _render_fd001_portfolio()
+    else:
+        cockpit.render_engine_cockpit(
+            cockpit.build_engine_evidence(dataset, engine_id, "executive")
         )

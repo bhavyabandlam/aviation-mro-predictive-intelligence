@@ -10,3 +10,5 @@ font = "sans serif"
 
 [client]
 toolbarMode = "minimal"
+
+# Theme verified with v1.2.0 responsive Failure Cockpit (54a0e14)

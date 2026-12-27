@@ -23,7 +23,7 @@ pytestmark = pytest.mark.integration
 class TestRunAnomalyTraining:
     """Integration tests for full anomaly training pipeline."""
 
-    def test_run_anomaly_training_smoke(self) -> None:
+    def test_run_anomaly_training_smoke(self, tmp_path: Path) -> None:
         """Smoke test with minimal config (small windows, few estimators).
 
         Uses real data loading. If data not available, test is skipped.
@@ -45,7 +45,13 @@ class TestRunAnomalyTraining:
         contaminations = [0.01, 0.05, 0.10]
 
         try:
-            artifacts = run_anomaly_training(feature_config, model_config, contaminations)
+            artifacts = run_anomaly_training(
+                feature_config,
+                model_config,
+                contaminations,
+                models_dir=tmp_path / "models",
+                reports_dir=tmp_path / "reports",
+            )
 
             # Verify artifacts structure
             assert isinstance(artifacts, AnomalyTrainingArtifacts)
@@ -76,7 +82,7 @@ class TestRunAnomalyTraining:
         except FileNotFoundError:
             pytest.skip("Real FD001 data not available")
 
-    def test_uses_same_engine_split_as_rul_model(self) -> None:
+    def test_uses_same_engine_split_as_rul_model(self, tmp_path: Path) -> None:
         """Anomaly training should use the same 80/20 engine split as RUL model."""
         from aviation_mro.features.rul_features import FeatureConfig, load_and_prepare_data
 
@@ -103,7 +109,13 @@ class TestRunAnomalyTraining:
         )
 
         try:
-            anomaly_artifacts = run_anomaly_training(feature_config, model_config, [0.01, 0.05])
+            anomaly_artifacts = run_anomaly_training(
+                feature_config,
+                model_config,
+                [0.01, 0.05],
+                models_dir=tmp_path / "models",
+                reports_dir=tmp_path / "reports",
+            )
             rul_data = load_and_prepare_data(rul_config)
 
             assert anomaly_artifacts.train_engine_ids == rul_data["train_engine_ids"]
@@ -112,7 +124,7 @@ class TestRunAnomalyTraining:
         except FileNotFoundError:
             pytest.skip("Real FD001 data not available")
 
-    def test_no_rul_leakage(self) -> None:
+    def test_no_rul_leakage(self, tmp_path: Path) -> None:
         """Training should never use RUL labels."""
         feature_config = AnomalyFeatureConfig(
             window_sizes=(3, 5),
@@ -130,7 +142,13 @@ class TestRunAnomalyTraining:
         )
 
         try:
-            artifacts = run_anomaly_training(feature_config, model_config, [0.01])
+            artifacts = run_anomaly_training(
+                feature_config,
+                model_config,
+                [0.01],
+                models_dir=tmp_path / "models",
+                reports_dir=tmp_path / "reports",
+            )
 
             # Feature names should not include RUL
             for fname in artifacts.feature_names:
@@ -142,7 +160,7 @@ class TestRunAnomalyTraining:
         except FileNotFoundError:
             pytest.skip("Real FD001 data not available")
 
-    def test_preprocessing_fit_on_train_only(self) -> None:
+    def test_preprocessing_fit_on_train_only(self, tmp_path: Path) -> None:
         """Imputer and scaler should be fit only on training data."""
         feature_config = AnomalyFeatureConfig(
             window_sizes=(3, 5),
@@ -160,7 +178,13 @@ class TestRunAnomalyTraining:
         )
 
         try:
-            artifacts = run_anomaly_training(feature_config, model_config, [0.01])
+            artifacts = run_anomaly_training(
+                feature_config,
+                model_config,
+                [0.01],
+                models_dir=tmp_path / "models",
+                reports_dir=tmp_path / "reports",
+            )
 
             # Imputer and scaler should be fitted
             assert hasattr(artifacts.imputer, "statistics_")
@@ -173,7 +197,7 @@ class TestRunAnomalyTraining:
         except FileNotFoundError:
             pytest.skip("Real FD001 data not available")
 
-    def test_artifact_serialization(self) -> None:
+    def test_artifact_serialization(self, tmp_path: Path) -> None:
         """Artifacts should be serializable and loadable."""
         feature_config = AnomalyFeatureConfig(
             window_sizes=(3, 5),
@@ -191,16 +215,20 @@ class TestRunAnomalyTraining:
         )
 
         try:
-            run_anomaly_training(feature_config, model_config, [0.01])
+            run_anomaly_training(
+                feature_config,
+                model_config,
+                [0.01],
+                models_dir=tmp_path / "models",
+                reports_dir=tmp_path / "reports",
+            )
 
             # Model should be saved
-            from pathlib import Path
-
-            model_path = Path(__file__).resolve().parents[1] / "models" / "anomaly_model.pkl"
+            model_path = tmp_path / "models" / "anomaly_model.pkl"
             assert model_path.exists()
 
             # Model card should be saved
-            card_path = Path(__file__).resolve().parents[1] / "reports" / "anomaly_model_card.json"
+            card_path = tmp_path / "reports" / "anomaly_model_card.json"
             assert card_path.exists()
 
         except FileNotFoundError:
@@ -210,7 +238,7 @@ class TestRunAnomalyTraining:
 class TestNoDataLeakage:
     """Tests to verify no data leakage in training pipeline."""
 
-    def test_train_val_engine_isolation(self) -> None:
+    def test_train_val_engine_isolation(self, tmp_path: Path) -> None:
         """Train and validation engines must be disjoint."""
         feature_config = AnomalyFeatureConfig(
             window_sizes=(3, 5),
@@ -228,7 +256,13 @@ class TestNoDataLeakage:
         )
 
         try:
-            artifacts = run_anomaly_training(feature_config, model_config, [0.01])
+            artifacts = run_anomaly_training(
+                feature_config,
+                model_config,
+                [0.01],
+                models_dir=tmp_path / "models",
+                reports_dir=tmp_path / "reports",
+            )
 
             train_ids = set(artifacts.train_engine_ids)
             val_ids = set(artifacts.val_engine_ids)
@@ -239,7 +273,7 @@ class TestNoDataLeakage:
         except FileNotFoundError:
             pytest.skip("Real FD001 data not available")
 
-    def test_model_trained_on_train_engines_only(self) -> None:
+    def test_model_trained_on_train_engines_only(self, tmp_path: Path) -> None:
         """Model should only see training engine data during fit."""
         feature_config = AnomalyFeatureConfig(
             window_sizes=(3, 5),
@@ -257,7 +291,13 @@ class TestNoDataLeakage:
         )
 
         try:
-            artifacts = run_anomaly_training(feature_config, model_config, [0.01])
+            artifacts = run_anomaly_training(
+                feature_config,
+                model_config,
+                [0.01],
+                models_dir=tmp_path / "models",
+                reports_dir=tmp_path / "reports",
+            )
 
             # The model's training scores should match training sample count
             _ = sum(
@@ -276,7 +316,7 @@ class TestNoDataLeakage:
 class TestReproducibility:
     """Tests for reproducibility with fixed random seeds."""
 
-    def test_fixed_seed_produces_identical_results(self) -> None:
+    def test_fixed_seed_produces_identical_results(self, tmp_path: Path) -> None:
         """Same random seed should produce identical model and splits."""
         feature_config = AnomalyFeatureConfig(
             window_sizes=(3, 5),
@@ -294,8 +334,20 @@ class TestReproducibility:
         )
 
         try:
-            artifacts1 = run_anomaly_training(feature_config, model_config, [0.01, 0.05])
-            artifacts2 = run_anomaly_training(feature_config, model_config, [0.01, 0.05])
+            artifacts1 = run_anomaly_training(
+                feature_config,
+                model_config,
+                [0.01, 0.05],
+                models_dir=tmp_path / "models",
+                reports_dir=tmp_path / "reports",
+            )
+            artifacts2 = run_anomaly_training(
+                feature_config,
+                model_config,
+                [0.01, 0.05],
+                models_dir=tmp_path / "models",
+                reports_dir=tmp_path / "reports",
+            )
 
             assert artifacts1.train_engine_ids == artifacts2.train_engine_ids
             assert artifacts1.val_engine_ids == artifacts2.val_engine_ids
@@ -314,7 +366,7 @@ class TestReproducibility:
 class TestModelCardContents:
     """Tests for model card JSON contents."""
 
-    def test_model_card_has_required_fields(self) -> None:
+    def test_model_card_has_required_fields(self, tmp_path: Path) -> None:
         """Model card should contain all required fields."""
         feature_config = AnomalyFeatureConfig(
             window_sizes=(3, 5),
@@ -332,11 +384,17 @@ class TestModelCardContents:
         )
 
         try:
-            run_anomaly_training(feature_config, model_config, [0.01, 0.05])
+            run_anomaly_training(
+                feature_config,
+                model_config,
+                [0.01, 0.05],
+                models_dir=tmp_path / "models",
+                reports_dir=tmp_path / "reports",
+            )
 
             import json
 
-            card_path = Path(__file__).resolve().parents[1] / "reports" / "anomaly_model_card.json"
+            card_path = tmp_path / "reports" / "anomaly_model_card.json"
             with open(card_path) as f:
                 card = json.load(f)
 

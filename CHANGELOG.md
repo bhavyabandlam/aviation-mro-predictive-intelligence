@@ -8,6 +8,36 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-25
+
+### Changed
+
+- Redesigned the responsive FD001/FD002 failure cockpit dashboard (PR #11,
+  `54a0e14`).
+
+### Fixed
+
+- Pinned `pandas-stubs==3.1.2.261202` and `scipy-stubs==1.18.1.3` in
+  `requirements.txt` and resolved mypy type errors for local/CI parity (PR #12,
+  `b420020`).
+
+### Notes
+
+- Recorded the v1.2.0 verification note in `.streamlit/config.toml` (`4830c25`).
+- Layout variances: `config/` contains `business_rules.yaml`,
+  `data_sources.yaml`, and `model_config.yaml` (no `config/settings.yaml`);
+  dashboard modules live under `src/dashboard/`.
+- `FeatureConfig.lags` defaults to `(1, 2)` in
+  `src/aviation_mro/features/rul_features.py`, while the preserved FD001
+  baseline v2 artefact uses `lags=()` (152 features).
+- A local rebuild under scikit-learn 1.9.1 / NumPy 2.5.3 reproduces all four
+  dummy/linear validation RMSE scores; tree-ensemble scores drift slightly:
+  RandomForest `19.9208` → `19.9146`, GradientBoosting `19.6761` → `19.6822`.
+  Test metrics are MAE `13.33`, RMSE `18.07`, and R² `0.8109`.
+- The preserved `models/anomaly_model.pkl` uses 200 trees and threshold
+  `-0.06355867416425616`; its SHA-256 remained unchanged during this task.
+- Verified 828 tests across unit and integration runs: 816 passed and 12 skipped by default; all 23 tests in `tests/test_anomaly_train.py` and `tests/test_baseline.py` passed with `--run-integration`.
+
 ## [1.1.0] - 2026-12-22
 
 ### Added

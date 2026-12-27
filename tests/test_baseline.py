@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -162,7 +164,7 @@ class TestRunBaselineTraining:
     """Integration test for full training pipeline (smoke test)."""
 
     @pytest.mark.integration
-    def test_run_baseline_training_smoke(self) -> None:
+    def test_run_baseline_training_smoke(self, tmp_path: Path) -> None:
         """Smoke test with minimal config (small windows, few engines).
 
         This test uses the real data loading. If data not available, it's skipped.
@@ -179,7 +181,11 @@ class TestRunBaselineTraining:
         )
 
         try:
-            artifacts = run_baseline_training(config)
+            artifacts = run_baseline_training(
+                config,
+                models_dir=tmp_path / "models",
+                reports_dir=tmp_path / "reports",
+            )
 
             # Verify artifacts structure
             assert isinstance(artifacts, TrainingArtifacts)

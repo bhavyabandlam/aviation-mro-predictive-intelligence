@@ -175,7 +175,16 @@ sources:
         sha256: df1e0566306b174a2de41c67a3e7a51877889598b78643fc3e5685259091b7cb
     format: whitespace_delimited_text
     licensing: unverified — verify NASA PCoE terms before redistribution
-    used_by: [fd003_ingestion, fd003_validation, fd003_assessment, fd003_eda]
+    used_by:
+      - fd003_ingestion
+      - fd003_validation
+      - fd003_assessment
+      - fd003_eda
+      - fd003_preprocessing
+      - fd003_features
+      - fd003_parquet
+      - fd003_rul
+      - fd003_anomaly
     notes: >
       Raw FD003 subset of the official C-MAPSS archive. Included readme reports
       100 train engines, 100 test engines, one operating condition, and two

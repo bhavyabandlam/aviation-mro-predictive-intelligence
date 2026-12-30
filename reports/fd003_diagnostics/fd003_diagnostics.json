@@ -1,0 +1,826 @@
+{
+  "anomaly": {
+    "contamination_assumption": 0.05,
+    "fit_engines": 80,
+    "fit_rows_ceil_20pct": 4036,
+    "interpretation": "Rates and sensor context are descriptive anomaly candidates only; FD003 has no confirmed anomaly labels.",
+    "seed": 42,
+    "threshold_sensor_only": 0.0,
+    "threshold_with_engine_age": 0.0,
+    "top_features_sensor_only": [
+      {
+        "count": 537,
+        "feature": "sensor_12_rollmean5"
+      },
+      {
+        "count": 486,
+        "feature": "sensor_12_lag1"
+      },
+      {
+        "count": 483,
+        "feature": "sensor_07_rollmean5"
+      },
+      {
+        "count": 105,
+        "feature": "sensor_07_lag1"
+      },
+      {
+        "count": 82,
+        "feature": "sensor_09_rollmean5"
+      },
+      {
+        "count": 70,
+        "feature": "sensor_04_rollmean5"
+      },
+      {
+        "count": 70,
+        "feature": "sensor_13_rollstd5"
+      },
+      {
+        "count": 65,
+        "feature": "sensor_08_rollstd5"
+      },
+      {
+        "count": 61,
+        "feature": "sensor_11_rollmean5"
+      },
+      {
+        "count": 60,
+        "feature": "sensor_09_lag1"
+      }
+    ],
+    "top_features_with_engine_age": [
+      {
+        "count": 846,
+        "feature": "engine_age"
+      },
+      {
+        "count": 603,
+        "feature": "sensor_12_rollmean5"
+      },
+      {
+        "count": 397,
+        "feature": "sensor_12_lag1"
+      },
+      {
+        "count": 309,
+        "feature": "sensor_07_rollmean5"
+      },
+      {
+        "count": 225,
+        "feature": "sensor_04_rollmean5"
+      },
+      {
+        "count": 168,
+        "feature": "sensor_11_rollmean5"
+      },
+      {
+        "count": 146,
+        "feature": "sensor_09_rollmean5"
+      },
+      {
+        "count": 145,
+        "feature": "sensor_17_lag1"
+      },
+      {
+        "count": 82,
+        "feature": "sensor_09_lag1"
+      },
+      {
+        "count": 78,
+        "feature": "sensor_13_rollstd5"
+      }
+    ],
+    "top_sensor_context_sensor_only": [
+      {
+        "count": 1025,
+        "sensor": "sensor_12"
+      },
+      {
+        "count": 588,
+        "sensor": "sensor_07"
+      },
+      {
+        "count": 142,
+        "sensor": "sensor_09"
+      },
+      {
+        "count": 120,
+        "sensor": "sensor_08"
+      },
+      {
+        "count": 112,
+        "sensor": "sensor_13"
+      },
+      {
+        "count": 89,
+        "sensor": "sensor_14"
+      },
+      {
+        "count": 77,
+        "sensor": "sensor_11"
+      },
+      {
+        "count": 75,
+        "sensor": "sensor_04"
+      },
+      {
+        "count": 47,
+        "sensor": "sensor_17"
+      },
+      {
+        "count": 18,
+        "sensor": "sensor_02"
+      }
+    ],
+    "top_sensor_context_with_engine_age": [
+      {
+        "count": 1004,
+        "sensor": "sensor_12"
+      },
+      {
+        "count": 348,
+        "sensor": "sensor_07"
+      },
+      {
+        "count": 235,
+        "sensor": "sensor_04"
+      },
+      {
+        "count": 228,
+        "sensor": "sensor_09"
+      },
+      {
+        "count": 187,
+        "sensor": "sensor_11"
+      },
+      {
+        "count": 146,
+        "sensor": "sensor_17"
+      },
+      {
+        "count": 132,
+        "sensor": "sensor_08"
+      },
+      {
+        "count": 122,
+        "sensor": "sensor_14"
+      },
+      {
+        "count": 118,
+        "sensor": "sensor_13"
+      },
+      {
+        "count": 20,
+        "sensor": "sensor_02"
+      }
+    ],
+    "validation_candidate_rate_sensor_only": 0.1627017841971113,
+    "validation_candidate_rate_with_engine_age": 0.24044180118946473,
+    "validation_candidates_sensor_only": 766,
+    "validation_candidates_with_engine_age": 1132,
+    "validation_engines": 20,
+    "validation_rows": 4708
+  },
+  "dataset": "NASA C-MAPSS FD003",
+  "frozen_models_loaded_read_only": [
+    "fd003_rul_selected_v1.joblib",
+    "fd003_anomaly_v1.joblib"
+  ],
+  "interpretation_limitations": [
+    "Anomaly rows are candidates only; no verified anomaly labels or precision/recall exist.",
+    "The 20% early-life fit window is an explicit healthy assumption, not ground truth.",
+    "CV error slicing is engine-level and cannot be allocated to per-cycle true-RUL bands.",
+    "Official test analysis reads only the existing per-engine CSV; no raw test or RUL file is read.",
+    "The official test error report is post-hoc description only and does not affect model selection.",
+    "Feature importance and SHAP values describe model associations in simulated NASA C-MAPSS FD003 data; they do not establish causal degradation drivers."
+  ],
+  "official_test_analysis_source": "fd003_rul_official_test_per_engine.csv",
+  "official_test_file_loaded": false,
+  "official_test_posthoc": {
+    "band_summaries": [
+      {
+        "engines": 20,
+        "mae": 6.012147294256783,
+        "mean_bias": 4.798477187122151,
+        "mean_prediction": 21.248477187122152,
+        "mean_true_rul": 16.45,
+        "overpredicted": 15,
+        "rmse": 9.926620324743615,
+        "rul_band": "<=30",
+        "underpredicted": 5
+      },
+      {
+        "engines": 29,
+        "mae": 15.775320888143591,
+        "mean_bias": 12.841823072815078,
+        "mean_prediction": 67.04871962453922,
+        "mean_true_rul": 54.206896551724135,
+        "overpredicted": 21,
+        "rmse": 20.950891418156406,
+        "rul_band": "31-75",
+        "underpredicted": 8
+      },
+      {
+        "engines": 36,
+        "mae": 13.510480664486003,
+        "mean_bias": 0.620560505446242,
+        "mean_prediction": 100.62056050544624,
+        "mean_true_rul": 100.0,
+        "overpredicted": 19,
+        "rmse": 17.657288395274033,
+        "rul_band": "76-125",
+        "underpredicted": 17
+      },
+      {
+        "engines": 15,
+        "mae": 21.079926223123937,
+        "mean_bias": -21.079926223123937,
+        "mean_prediction": 114.32007377687607,
+        "mean_true_rul": 135.4,
+        "overpredicted": 0,
+        "rmse": 24.524345897219987,
+        "rul_band": ">125",
+        "underpredicted": 15
+      }
+    ],
+    "largest_errors": [
+      {
+        "abs_error": 56.042693614668366,
+        "error_direction": "underpredict",
+        "final_cycle": 168,
+        "predicted_rul": 88.95730638533163,
+        "residual": -56.042693614668366,
+        "true_rul": 145.0,
+        "unit_id": 83
+      },
+      {
+        "abs_error": 47.42314973872331,
+        "error_direction": "overpredict",
+        "final_cycle": 158,
+        "predicted_rul": 114.42314973872332,
+        "residual": 47.42314973872331,
+        "true_rul": 67.0,
+        "unit_id": 93
+      },
+      {
+        "abs_error": 39.78085924565639,
+        "error_direction": "overpredict",
+        "final_cycle": 119,
+        "predicted_rul": 79.78085924565639,
+        "residual": 39.78085924565639,
+        "true_rul": 40.0,
+        "unit_id": 58
+      },
+      {
+        "abs_error": 38.73362311194504,
+        "error_direction": "underpredict",
+        "final_cycle": 112,
+        "predicted_rul": 89.26637688805496,
+        "residual": -38.73362311194504,
+        "true_rul": 128.0,
+        "unit_id": 60
+      },
+      {
+        "abs_error": 38.67099154895345,
+        "error_direction": "overpredict",
+        "final_cycle": 56,
+        "predicted_rul": 119.67099154895344,
+        "residual": 38.67099154895345,
+        "true_rul": 81.0,
+        "unit_id": 91
+      },
+      {
+        "abs_error": 37.574504141374746,
+        "error_direction": "underpredict",
+        "final_cycle": 146,
+        "predicted_rul": 77.42549585862525,
+        "residual": -37.574504141374746,
+        "true_rul": 115.0,
+        "unit_id": 12
+      },
+      {
+        "abs_error": 36.223638526595735,
+        "error_direction": "overpredict",
+        "final_cycle": 118,
+        "predicted_rul": 92.22363852659574,
+        "residual": 36.223638526595735,
+        "true_rul": 56.0,
+        "unit_id": 85
+      },
+      {
+        "abs_error": 35.76135986536829,
+        "error_direction": "overpredict",
+        "final_cycle": 50,
+        "predicted_rul": 122.76135986536828,
+        "residual": 35.76135986536829,
+        "true_rul": 87.0,
+        "unit_id": 54
+      },
+      {
+        "abs_error": 35.53834631946373,
+        "error_direction": "overpredict",
+        "final_cycle": 120,
+        "predicted_rul": 76.53834631946373,
+        "residual": 35.53834631946373,
+        "true_rul": 41.0,
+        "unit_id": 89
+      },
+      {
+        "abs_error": 34.63645125305331,
+        "error_direction": "underpredict",
+        "final_cycle": 87,
+        "predicted_rul": 80.36354874694669,
+        "residual": -34.63645125305331,
+        "true_rul": 115.0,
+        "unit_id": 42
+      }
+    ],
+    "rows": 100,
+    "trajectory_quartile_summaries": [
+      {
+        "engines": 25,
+        "mae": 15.625592842256117,
+        "mean_bias": -0.9511025846714136,
+        "mean_final_cycle": 75.48,
+        "overpredicted": 11,
+        "trajectory_quartile": "Q1 shortest",
+        "underpredicted": 14
+      },
+      {
+        "engines": 25,
+        "mae": 18.072357942268198,
+        "mean_bias": 7.482742726414375,
+        "mean_final_cycle": 125.28,
+        "overpredicted": 17,
+        "trajectory_quartile": "Q2",
+        "underpredicted": 8
+      },
+      {
+        "engines": 25,
+        "mae": 11.969470802449205,
+        "mean_bias": 0.39470372083773014,
+        "mean_final_cycle": 176.4,
+        "overpredicted": 13,
+        "trajectory_quartile": "Q3",
+        "underpredicted": 12
+      },
+      {
+        "engines": 25,
+        "mae": 9.544716369412678,
+        "mean_bias": 0.054604045550748735,
+        "mean_final_cycle": 286.68,
+        "overpredicted": 14,
+        "trajectory_quartile": "Q4 longest",
+        "underpredicted": 11
+      }
+    ]
+  },
+  "rul_cv": {
+    "cv_engines": 100,
+    "error_by_exploratory_group_and_lifetime_quartile": [
+      {
+        "engines": 45,
+        "mean_bias": 0.7710960796847713,
+        "mean_lifetime": 205.2888888888889,
+        "mean_mae": 12.608501426309088,
+        "mean_rmse": 17.008325042721044,
+        "overpredicted": 27,
+        "slice": 0,
+        "slice_type": "exploratory_group",
+        "underpredicted": 18
+      },
+      {
+        "engines": 14,
+        "mean_bias": 9.877616722597677,
+        "mean_lifetime": 217.64285714285714,
+        "mean_mae": 12.00483202125625,
+        "mean_rmse": 18.26230926714276,
+        "overpredicted": 13,
+        "slice": 1,
+        "slice_type": "exploratory_group",
+        "underpredicted": 1
+      },
+      {
+        "engines": 11,
+        "mean_bias": 1.3064668915948432,
+        "mean_lifetime": 188.8181818181818,
+        "mean_mae": 6.050612356706204,
+        "mean_rmse": 8.67465919943001,
+        "overpredicted": 7,
+        "slice": 2,
+        "slice_type": "exploratory_group",
+        "underpredicted": 4
+      },
+      {
+        "engines": 30,
+        "mean_bias": -3.2062155023034182,
+        "mean_lifetime": 345.26666666666665,
+        "mean_mae": 7.3636859360143365,
+        "mean_rmse": 10.86970145754769,
+        "overpredicted": 11,
+        "slice": 3,
+        "slice_type": "exploratory_group",
+        "underpredicted": 19
+      },
+      {
+        "engines": 25,
+        "mean_bias": 8.828044315431312,
+        "mean_lifetime": 169.08,
+        "mean_mae": 11.319144410656726,
+        "mean_rmse": 15.295227581451734,
+        "overpredicted": 22,
+        "slice": "Q1 shortest",
+        "slice_type": "lifetime_quartile",
+        "underpredicted": 3
+      },
+      {
+        "engines": 25,
+        "mean_bias": 4.024496724176297,
+        "mean_lifetime": 201.4,
+        "mean_mae": 10.006090210252951,
+        "mean_rmse": 14.584145430253393,
+        "overpredicted": 16,
+        "slice": "Q2",
+        "slice_type": "lifetime_quartile",
+        "underpredicted": 9
+      },
+      {
+        "engines": 25,
+        "mean_bias": -4.706546252346402,
+        "mean_lifetime": 246.52,
+        "mean_mae": 11.541785847471228,
+        "mean_rmse": 16.163021307788945,
+        "overpredicted": 13,
+        "slice": "Q3",
+        "slice_type": "lifetime_quartile",
+        "underpredicted": 12
+      },
+      {
+        "engines": 25,
+        "mean_bias": -4.499169649636292,
+        "mean_lifetime": 371.8,
+        "mean_mae": 8.049680591046886,
+        "mean_rmse": 11.659975743810186,
+        "overpredicted": 7,
+        "slice": "Q4 longest",
+        "slice_type": "lifetime_quartile",
+        "underpredicted": 18
+      }
+    ],
+    "exploratory_groups_warning": "Groups are Phase 1 exploratory late-life slope groupings (sizes 45, 14, 11, 30; silhouette 0.4017), not confirmed fault-mode labels.",
+    "mean_engine_bias_prediction_minus_truth": 0.9117062844062289,
+    "mean_engine_mae": 10.229175264856947,
+    "mean_engine_rmse": 14.425592515826063,
+    "model": "RandomForest",
+    "overpredicted_engines": 58,
+    "training_true_rul_band_exposure": [
+      {
+        "engines": 100,
+        "rows": 3100,
+        "true_rul_band": "<=30"
+      },
+      {
+        "engines": 100,
+        "rows": 4500,
+        "true_rul_band": "31-75"
+      },
+      {
+        "engines": 100,
+        "rows": 5000,
+        "true_rul_band": "76-124"
+      },
+      {
+        "engines": 100,
+        "rows": 12120,
+        "true_rul_band": ">=125"
+      }
+    ],
+    "true_rul_error_slice_limitation": "Not available: frozen Phase 2 per-engine CV errors contain engine-aggregated metrics, not per-cycle OOF residuals. No model was retrained.",
+    "underpredicted_engines": 42,
+    "variant": "no scaling; sensor_10 dropped",
+    "worst_engines": [
+      {
+        "bias": -29.30089035645469,
+        "exploratory_group": 0,
+        "lifetime": 272,
+        "lifetime_quartile": "Q3",
+        "mae": 29.32216121681824,
+        "n_cycles": 272,
+        "rmse": 37.56692218503148,
+        "unit_id": 4
+      },
+      {
+        "bias": -26.25440464414247,
+        "exploratory_group": 0,
+        "lifetime": 267,
+        "lifetime_quartile": "Q3",
+        "mae": 26.683655006811254,
+        "n_cycles": 267,
+        "rmse": 35.16066613531574,
+        "unit_id": 8
+      },
+      {
+        "bias": -25.301782224457213,
+        "exploratory_group": 0,
+        "lifetime": 278,
+        "lifetime_quartile": "Q3",
+        "mae": 25.459594664498397,
+        "n_cycles": 278,
+        "rmse": 33.29544202867569,
+        "unit_id": 6
+      },
+      {
+        "bias": -20.928275977002578,
+        "exploratory_group": 0,
+        "lifetime": 263,
+        "lifetime_quartile": "Q3",
+        "mae": 21.52992765583577,
+        "n_cycles": 263,
+        "rmse": 30.07089567535189,
+        "unit_id": 67
+      },
+      {
+        "bias": 22.425334169281747,
+        "exploratory_group": 0,
+        "lifetime": 147,
+        "lifetime_quartile": "Q1 shortest",
+        "mae": 22.440276446306655,
+        "n_cycles": 147,
+        "rmse": 28.157239519801408,
+        "unit_id": 80
+      },
+      {
+        "bias": 20.01692389988651,
+        "exploratory_group": 0,
+        "lifetime": 152,
+        "lifetime_quartile": "Q1 shortest",
+        "mae": 20.213182962461637,
+        "n_cycles": 152,
+        "rmse": 27.149638348705874,
+        "unit_id": 100
+      },
+      {
+        "bias": 17.102884593665962,
+        "exploratory_group": 1,
+        "lifetime": 204,
+        "lifetime_quartile": "Q2",
+        "mae": 17.366295276477967,
+        "n_cycles": 204,
+        "rmse": 27.04821933578859,
+        "unit_id": 46
+      },
+      {
+        "bias": 18.63518353353601,
+        "exploratory_group": 0,
+        "lifetime": 145,
+        "lifetime_quartile": "Q1 shortest",
+        "mae": 19.38043042555115,
+        "n_cycles": 145,
+        "rmse": 26.481555877272964,
+        "unit_id": 99
+      },
+      {
+        "bias": 19.30823251394585,
+        "exploratory_group": 0,
+        "lifetime": 164,
+        "lifetime_quartile": "Q1 shortest",
+        "mae": 19.36588781788024,
+        "n_cycles": 164,
+        "rmse": 25.76737308619514,
+        "unit_id": 53
+      },
+      {
+        "bias": 19.50251373667496,
+        "exploratory_group": 0,
+        "lifetime": 161,
+        "lifetime_quartile": "Q1 shortest",
+        "mae": 19.55953529301323,
+        "n_cycles": 161,
+        "rmse": 25.351583401792407,
+        "unit_id": 50
+      }
+    ]
+  },
+  "rul_explainability": {
+    "algorithm": "RandomForestRegressor",
+    "causation_disclaimer": "Feature importance and SHAP values describe model associations in simulated NASA C-MAPSS FD003 data; they do not establish causal degradation drivers.",
+    "feature_count": 76,
+    "model": "fd003_rul_selected_v1.joblib",
+    "permutation_repeats": 3,
+    "permutation_scope": "In-sample descriptive permutation on the frozen full-training model; persisted Phase 2 reports contain engine-level CV errors but no OOF feature rows.",
+    "shap": {
+      "available": true,
+      "explainer": "TreeExplainer",
+      "global_attribution": "mean absolute SHAP value on sampled training rows",
+      "rows_explained": 512,
+      "top_features": [
+        {
+          "feature": "sensor_11_rollmean5",
+          "mean_abs_shap": 22.054760183377393
+        },
+        {
+          "feature": "sensor_09_rollmean5",
+          "mean_abs_shap": 8.132517528707709
+        },
+        {
+          "feature": "engine_age",
+          "mean_abs_shap": 5.382725726614221
+        },
+        {
+          "feature": "sensor_14_rollmean5",
+          "mean_abs_shap": 1.8737142983334873
+        },
+        {
+          "feature": "sensor_06_rollmean5",
+          "mean_abs_shap": 1.8106630979455056
+        },
+        {
+          "feature": "sensor_04_rollmean5",
+          "mean_abs_shap": 1.1690004535647567
+        },
+        {
+          "feature": "sensor_07_rollmean5",
+          "mean_abs_shap": 0.6431137718426907
+        },
+        {
+          "feature": "sensor_12_rollmean5",
+          "mean_abs_shap": 0.4544959189391803
+        },
+        {
+          "feature": "sensor_08_rollmean5",
+          "mean_abs_shap": 0.4015861724915211
+        },
+        {
+          "feature": "sensor_03_rollmean5",
+          "mean_abs_shap": 0.37983029796830275
+        },
+        {
+          "feature": "sensor_21_rollmean5",
+          "mean_abs_shap": 0.3658829412310613
+        },
+        {
+          "feature": "sensor_15_rollmean5",
+          "mean_abs_shap": 0.32331121623602427
+        },
+        {
+          "feature": "sensor_13_rollmean5",
+          "mean_abs_shap": 0.30353382218137814
+        },
+        {
+          "feature": "sensor_02_rollmean5",
+          "mean_abs_shap": 0.2654625528432165
+        },
+        {
+          "feature": "sensor_17_rollmean5",
+          "mean_abs_shap": 0.18782052306289784
+        },
+        {
+          "feature": "sensor_20_rollmean5",
+          "mean_abs_shap": 0.1309033104178053
+        },
+        {
+          "feature": "sensor_14_rollstd5",
+          "mean_abs_shap": 0.11517361718583265
+        },
+        {
+          "feature": "sensor_06_lag1",
+          "mean_abs_shap": 0.09976274140918347
+        },
+        {
+          "feature": "sensor_09_lag1",
+          "mean_abs_shap": 0.08014110562990237
+        },
+        {
+          "feature": "sensor_14_lag1",
+          "mean_abs_shap": 0.05859110214768102
+        }
+      ],
+      "version": "0.54.1"
+    },
+    "top_importance": [
+      {
+        "feature": "sensor_11_rollmean5",
+        "in_sample_permutation_mean_rmse_increase": 25.4653042543043,
+        "in_sample_permutation_std": 0.15060540392692712,
+        "native_impurity_importance": 0.7391433179413103
+      },
+      {
+        "feature": "sensor_09_rollmean5",
+        "in_sample_permutation_mean_rmse_increase": 10.770163111930195,
+        "in_sample_permutation_std": 0.1955374413342954,
+        "native_impurity_importance": 0.13323206784283254
+      },
+      {
+        "feature": "engine_age",
+        "in_sample_permutation_mean_rmse_increase": 7.140977416764817,
+        "in_sample_permutation_std": 0.3056370232430361,
+        "native_impurity_importance": 0.0532081697196581
+      },
+      {
+        "feature": "sensor_06_rollmean5",
+        "in_sample_permutation_mean_rmse_increase": 2.8104827942455013,
+        "in_sample_permutation_std": 0.16535313260933493,
+        "native_impurity_importance": 0.012808425605423376
+      },
+      {
+        "feature": "sensor_14_rollmean5",
+        "in_sample_permutation_mean_rmse_increase": 1.912014421121194,
+        "in_sample_permutation_std": 0.06831946968422152,
+        "native_impurity_importance": 0.017333440442862894
+      },
+      {
+        "feature": "sensor_04_rollmean5",
+        "in_sample_permutation_mean_rmse_increase": 1.0383333226044755,
+        "in_sample_permutation_std": 0.016045333854302464,
+        "native_impurity_importance": 0.0112763534962805
+      },
+      {
+        "feature": "sensor_07_rollmean5",
+        "in_sample_permutation_mean_rmse_increase": 0.7485845769229034,
+        "in_sample_permutation_std": 0.051354735159617575,
+        "native_impurity_importance": 0.005876655910132677
+      },
+      {
+        "feature": "sensor_13_rollmean5",
+        "in_sample_permutation_mean_rmse_increase": 0.5140442782779502,
+        "in_sample_permutation_std": 0.103047878275551,
+        "native_impurity_importance": 0.002041705893465812
+      },
+      {
+        "feature": "sensor_12_rollmean5",
+        "in_sample_permutation_mean_rmse_increase": 0.41872397915537657,
+        "in_sample_permutation_std": 0.03283192700198239,
+        "native_impurity_importance": 0.004142535352908263
+      },
+      {
+        "feature": "sensor_21_rollmean5",
+        "in_sample_permutation_mean_rmse_increase": 0.34451409552586715,
+        "in_sample_permutation_std": 0.022123712660025767,
+        "native_impurity_importance": 0.0022732544103650767
+      },
+      {
+        "feature": "sensor_08_rollmean5",
+        "in_sample_permutation_mean_rmse_increase": 0.32005449791717017,
+        "in_sample_permutation_std": 0.018350388313063973,
+        "native_impurity_importance": 0.0020186462917131187
+      },
+      {
+        "feature": "sensor_15_rollmean5",
+        "in_sample_permutation_mean_rmse_increase": 0.27287201456542753,
+        "in_sample_permutation_std": 0.02961503981112679,
+        "native_impurity_importance": 0.0027789740372797167
+      },
+      {
+        "feature": "sensor_02_rollmean5",
+        "in_sample_permutation_mean_rmse_increase": 0.13716197166460256,
+        "in_sample_permutation_std": 0.024698735853264455,
+        "native_impurity_importance": 0.0013817296435386169
+      },
+      {
+        "feature": "sensor_03_rollmean5",
+        "in_sample_permutation_mean_rmse_increase": 0.1361300002573138,
+        "in_sample_permutation_std": 0.025218830484689002,
+        "native_impurity_importance": 0.0021654675257865618
+      },
+      {
+        "feature": "sensor_20_rollmean5",
+        "in_sample_permutation_mean_rmse_increase": 0.1272374051174463,
+        "in_sample_permutation_std": 0.0067912459067098665,
+        "native_impurity_importance": 0.000775928403861368
+      },
+      {
+        "feature": "sensor_17_rollmean5",
+        "in_sample_permutation_mean_rmse_increase": 0.06396047897744062,
+        "in_sample_permutation_std": 0.005347131640524621,
+        "native_impurity_importance": 0.0008155198610625023
+      },
+      {
+        "feature": "sensor_14_rollstd5",
+        "in_sample_permutation_mean_rmse_increase": 0.0617808338898295,
+        "in_sample_permutation_std": 0.03636403034152722,
+        "native_impurity_importance": 0.0007360663180549336
+      },
+      {
+        "feature": "sensor_08_rollstd5",
+        "in_sample_permutation_mean_rmse_increase": 0.03818334273287268,
+        "in_sample_permutation_std": 0.004280048532245683,
+        "native_impurity_importance": 0.0004217379997750099
+      },
+      {
+        "feature": "sensor_09_lag1",
+        "in_sample_permutation_mean_rmse_increase": 0.036661873655305634,
+        "in_sample_permutation_std": 0.004665152008002446,
+        "native_impurity_importance": 0.0005042013941361865
+      },
+      {
+        "feature": "sensor_15_lag1",
+        "in_sample_permutation_mean_rmse_increase": 0.036252932618080415,
+        "in_sample_permutation_std": 0.000649676647730313,
+        "native_impurity_importance": 0.00022017683588626747
+      }
+    ],
+    "training_engines": 100,
+    "training_rows_sampled": 2500
+  }
+}

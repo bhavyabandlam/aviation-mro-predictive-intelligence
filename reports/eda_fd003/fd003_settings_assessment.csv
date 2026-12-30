@@ -1,0 +1,7 @@
+split,setting,n_rows,n_unique,min,max,mean,std,iqr,median_within_engine_range,max_within_engine_range,variation
+train,setting_1,24720,160,-0.0086,0.0086,-2.3741909385113272e-05,0.002193544584526439,0.003,0.01215,0.0152,jitter_or_variation
+train,setting_2,24720,14,-0.0006,0.0007,5.068770226537218e-06,0.0002940428870590445,0.0005,0.001,0.001,jitter_or_variation
+train,setting_3,24720,1,100.0,100.0,100.0,0.0,0.0,0.0,0.0,constant
+test,setting_1,16596,150,-0.0087,0.0083,-1.6847433116413594e-05,0.0022013588268169687,0.003,0.0116,0.0145,jitter_or_variation
+test,setting_2,16596,13,-0.0006,0.0006,-4.362496987225839e-06,0.00029419452085708105,0.0006,0.001,0.001,jitter_or_variation
+test,setting_3,16596,1,100.0,100.0,100.0,0.0,0.0,0.0,0.0,constant

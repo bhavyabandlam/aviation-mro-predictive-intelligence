@@ -1,0 +1,23 @@
+{
+  "bias": 1.7452369770328602,
+  "dataset": "NASA C-MAPSS FD003 official test; one final-cycle row per engine",
+  "dummy_mean_baseline_metrics": {
+    "mae": 38.002961165048546,
+    "r2": -0.18537992622809263,
+    "rmse": 45.06954844096662
+  },
+  "max_absolute_error": 56.042693614668366,
+  "median_absolute_error": 8.472003310927981,
+  "methodology": "Official RUL labels are evaluated only at each engine's final observed cycle, after grouped-CV selection and model freeze. Predictions remain on the training capped-RUL scale; supplied official labels are not clipped.",
+  "n_test_engines": 100,
+  "rul_sha256": "df1e0566306b174a2de41c67a3e7a51877889598b78643fc3e5685259091b7cb",
+  "selected_model": "RandomForest",
+  "selected_model_metrics": {
+    "mae": 13.803034489096548,
+    "r2": 0.7960679996456853,
+    "rmse": 18.693779349568477
+  },
+  "selected_scaling": "none",
+  "sensor_10_included": false,
+  "test_sha256": "299babd63c8d987cef079c4a425429f33b3a34797d803bbe2ad48c29dbd0d790"
+}

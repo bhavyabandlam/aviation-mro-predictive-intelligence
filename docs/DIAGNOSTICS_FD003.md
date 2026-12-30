@@ -36,9 +36,10 @@ and overall candidate rates on this same validation split. It is a useful
 candidate for a future labelled or otherwise validated comparison, not enough
 evidence to declare it superior or to infer missed/true failures.
 
-The leading descriptive sensor contexts (counts of flagged rows for which a
-sensor-derived feature was among the three largest robust-scaled deviations
-from the early-fit mean) were:
+The leading descriptive sensor contexts (top-3 robust-scaled deviation
+feature-slot occurrences across flagged rows relative to the early-fit
+mean — not deduplicated by row, so multiple derived features of the same
+sensor can each count once within a single row) were:
 
 | Rank | With `engine_age` | Sensor-only |
 |---:|---|---|

@@ -1,0 +1,23 @@
+variant,slice_type,slice,cycles,candidates,rate
+with_engine_age,lifecycle,early 0-20%,949,34,0.03582718651211802
+with_engine_age,lifecycle,mid >20-60%,1875,65,0.034666666666666665
+with_engine_age,lifecycle,late >60-100%,1884,1033,0.5483014861995754
+with_engine_age,cycle,1-50,1000,17,0.017
+with_engine_age,cycle,51-100,1000,24,0.024
+with_engine_age,cycle,101-150,1000,123,0.123
+with_engine_age,cycle,151-200,881,518,0.5879682179341658
+with_engine_age,cycle,201-250,348,183,0.5258620689655172
+with_engine_age,cycle,251-300,164,47,0.2865853658536585
+with_engine_age,cycle,301-400,247,152,0.6153846153846154
+with_engine_age,cycle,401+,68,68,1.0
+sensor_only,lifecycle,early 0-20%,949,38,0.040042149631190724
+sensor_only,lifecycle,mid >20-60%,1875,46,0.024533333333333334
+sensor_only,lifecycle,late >60-100%,1884,682,0.3619957537154989
+sensor_only,cycle,1-50,1000,18,0.018
+sensor_only,cycle,51-100,1000,25,0.025
+sensor_only,cycle,101-150,1000,45,0.045
+sensor_only,cycle,151-200,881,290,0.32917139614074914
+sensor_only,cycle,201-250,348,152,0.4367816091954023
+sensor_only,cycle,251-300,164,37,0.22560975609756098
+sensor_only,cycle,301-400,247,131,0.5303643724696356
+sensor_only,cycle,401+,68,68,1.0

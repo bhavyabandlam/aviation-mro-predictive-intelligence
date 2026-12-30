@@ -152,3 +152,32 @@ sources:
     licensing: unverified — verify NASA PCoE terms before redistribution
     used_by: [fd002_ingestion, fd002_validation, fd002_normalization, fd002_features, fd002_rul, fd002_parquet]
     notes: Six operating conditions / one fault mode (FD002 subset of the C-MAPSS archive); raw files are gitignored and must be provisioned locally for full-data tests.
+
+  DS-09:
+    title: NASA C-MAPSS FD003 Turbofan Engine Degradation Simulation (one operating condition, two fault modes per included README)
+    publisher: NASA PCoE
+    type: simulated_benchmark
+    status: active
+    official_url: https://phm-datasets.s3.amazonaws.com/NASA/6.+Turbofan+Engine+Degradation+Simulation+Data+Set.zip
+    repository_url: https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/
+    local_path: data/raw/fd003
+    local_archive: data/raw/6.+Turbofan+Engine+Degradation+Simulation+Data+Set.zip
+    archive_sha256: c9c5dec12a945a82e8bb4446589d7fb3cc057b5e5d81fa1a12e25ee9912ad3b2
+    extraction_date: "2026-12-29"
+    extraction_method: local extraction from the pre-existing official NASA archive; no fresh download
+    retrieved_at: "not recorded; archive was already present locally"
+    files:
+      - path: data/raw/fd003/train_FD003.txt
+        sha256: 2abbe9968cc5e8eb091980f51b20f62bb4127336d3482cb52071d53bf23329e2
+      - path: data/raw/fd003/test_FD003.txt
+        sha256: 299babd63c8d987cef079c4a425429f33b3a34797d803bbe2ad48c29dbd0d790
+      - path: data/raw/fd003/RUL_FD003.txt
+        sha256: df1e0566306b174a2de41c67a3e7a51877889598b78643fc3e5685259091b7cb
+    format: whitespace_delimited_text
+    licensing: unverified — verify NASA PCoE terms before redistribution
+    used_by: [fd003_ingestion, fd003_validation, fd003_assessment, fd003_eda]
+    notes: >
+      Raw FD003 subset of the official C-MAPSS archive. Included readme reports
+      100 train engines, 100 test engines, one operating condition, and two
+      fault modes. Raw files are gitignored and must be provisioned locally.
+      Training-data groupings are exploratory and are not fault-mode labels.

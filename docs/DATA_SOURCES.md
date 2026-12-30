@@ -278,6 +278,39 @@ local storage path, and the parser/loader used.
 
 ---
 
+## DS-09 - NASA C-MAPSS FD003 Turbofan Engine Degradation Simulation
+
+- **Source ID:** `DS-09` (machine-readable register: `config/data_sources.yaml`)
+- **Title:** Turbofan Engine Degradation Simulation Data Set (FD003)
+- **Publisher:** NASA Ames Research Center, Prognostics Center of Excellence (PCoE)
+- **Official landing page:** https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/
+- **Official archive URL:** https://phm-datasets.s3.amazonaws.com/NASA/6.+Turbofan+Engine+Degradation+Simulation+Data+Set.zip
+- **Local archive:** `data/raw/6.+Turbofan+Engine+Degradation+Simulation+Data+Set.zip`; the archive contains `6. Turbofan Engine Degradation Simulation Data Set/CMAPSSData.zip`.
+- **Archive SHA-256:** `c9c5dec12a945a82e8bb4446589d7fb3cc057b5e5d81fa1a12e25ee9912ad3b2` (local copy; both local copies were byte-identical and the ZIP integrity check passed).
+- **Extraction date and provenance:** 2026-12-29; extracted locally from the existing official NASA archive. No fresh download was performed and no new retrieval timestamp is claimed.
+- **Local storage:** `data/raw/fd003/` (gitignored; raw inputs are not tracked).
+- **Included README facts:** 100 train engines, 100 test engines, one operating condition, and two fault modes.
+- **Citation:** A. Saxena, K. Goebel, D. Simon, and N. Eklund, "Damage Propagation Modeling for Aircraft Engine Run-to-Failure Simulation," *Proceedings of the 1st International Conference on Prognostics and Health Management (PHM08)*, Denver, CO, Oct. 2008.
+- **Licensing:** unverified — verify NASA PCoE terms before redistribution. The archive README does not provide a formal licence grant.
+- **Known limitations:** simulated C-MAPSS trajectories rather than physical engine measurements; sensor physical units are not specified in the included README. The included README describes operating/fault-mode design, but it does not provide row-level engine fault-mode labels.
+- **Format and parser:** headerless whitespace-delimited numeric text, 26 columns; loaded by `src/aviation_mro/ingestion/fd003.py` using the canonical `unit_id`, `cycle`, `setting_1..3`, `sensor_01..21` schema.
+
+### FD003 file inventory
+
+| File | Bytes | SHA-256 | Rows | Columns | Notes |
+|---|---:|---|---:|---:|---|
+| `data/raw/fd003/train_FD003.txt` | 4,213,862 | `2abbe9968cc5e8eb091980f51b20f62bb4127336d3482cb52071d53bf23329e2` | 24,720 | 26 | 100 run-to-failure training engines |
+| `data/raw/fd003/test_FD003.txt` | 2,826,651 | `299babd63c8d987cef079c4a425429f33b3a34797d803bbe2ad48c29dbd0d790` | 16,596 | 26 | 100 truncated test engines |
+| `data/raw/fd003/RUL_FD003.txt` | 428 | `df1e0566306b174a2de41c67a3e7a51877889598b78643fc3e5685259091b7cb` | 100 | 1 | One official final-cycle RUL label per test engine |
+
+The byte counts, row counts, and SHA-256 values above were verified against
+the extracted files and their members in the local archive. See
+`docs/EDA_FD003.md` for ingestion checks and empirical analysis. Sensor-based
+fault-mode groupings in that EDA are training-only exploratory analyses, not
+validated annotations.
+
+---
+
 ## Synthetic MRO Business Tables
 
 - **Source ID:** `SYN-MRO-BIZ` (machine-readable register: `config/data_sources.yaml`)

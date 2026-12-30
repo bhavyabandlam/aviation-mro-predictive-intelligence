@@ -1,0 +1,78 @@
+{
+  "validation": {
+    "valid": true,
+    "issues": [],
+    "ingestion": {
+      "train_rows": 24720,
+      "train_columns": 26,
+      "train_engines": 100,
+      "test_rows": 16596,
+      "test_columns": 26,
+      "test_engines": 100,
+      "rul_labels": 100,
+      "rul_matches_test_engines": true,
+      "train_duplicate_unit_cycle": 0,
+      "test_duplicate_unit_cycle": 0,
+      "train_missing_cells": 0,
+      "test_missing_cells": 0
+    },
+    "checksums": {
+      "train_FD003.txt": {
+        "path": "C:\\Users\\bhavy\\Data-Science-Projects\\aviation-mro-predictive-intelligence\\data\\raw\\fd003\\train_FD003.txt",
+        "expected_sha256": "2abbe9968cc5e8eb091980f51b20f62bb4127336d3482cb52071d53bf23329e2",
+        "actual_sha256": "2abbe9968cc5e8eb091980f51b20f62bb4127336d3482cb52071d53bf23329e2",
+        "matches": true
+      },
+      "test_FD003.txt": {
+        "path": "C:\\Users\\bhavy\\Data-Science-Projects\\aviation-mro-predictive-intelligence\\data\\raw\\fd003\\test_FD003.txt",
+        "expected_sha256": "299babd63c8d987cef079c4a425429f33b3a34797d803bbe2ad48c29dbd0d790",
+        "actual_sha256": "299babd63c8d987cef079c4a425429f33b3a34797d803bbe2ad48c29dbd0d790",
+        "matches": true
+      },
+      "RUL_FD003.txt": {
+        "path": "C:\\Users\\bhavy\\Data-Science-Projects\\aviation-mro-predictive-intelligence\\data\\raw\\fd003\\RUL_FD003.txt",
+        "expected_sha256": "df1e0566306b174a2de41c67a3e7a51877889598b78643fc3e5685259091b7cb",
+        "actual_sha256": "df1e0566306b174a2de41c67a3e7a51877889598b78643fc3e5685259091b7cb",
+        "matches": true
+      }
+    }
+  },
+  "assessment": {
+    "operating_conditions": {
+      "train": {
+        "n_joint_combinations": 1479,
+        "rows_in_most_common_combination": 68,
+        "most_common_combination_share": 0.002750809061488673
+      },
+      "test": {
+        "n_joint_combinations": 1364,
+        "rows_in_most_common_combination": 44,
+        "most_common_combination_share": 0.002651241262954929
+      },
+      "regime_count_inferred": null,
+      "interpretation": "Exact setting combinations and within-engine ranges are descriptive only; no regime labels or count are inferred from them."
+    },
+    "fault_mode_grouping": {
+      "available": true,
+      "method": "KMeans on standardized per-engine sensor slopes; train engines only",
+      "candidate_cluster_counts": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "selected_cluster_count": 4,
+      "silhouette_score": 0.4017085687120702,
+      "engine_count": 100,
+      "interpretation": "Exploratory groupings only; labels are not validated fault-mode annotations."
+    },
+    "trend_method": "per-engine linear sensor slopes over the final 20% of training life",
+    "early_late_method": "within-engine mean comparison over first/last 20% of training life",
+    "train_engine_count": 100,
+    "test_engine_count": 100,
+    "train_only_for_degradation_and_grouping": true,
+    "test_rul_used": false,
+    "recommendation": "Do not assume multiple operating regimes from small setting jitter. In Phase 2, compare train-fitted global scaling with no scaling; add condition-aware normalization only if a reproducible, separated regime structure is demonstrated."
+  },
+  "seed": 42
+}

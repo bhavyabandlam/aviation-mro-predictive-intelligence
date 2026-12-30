@@ -1,0 +1,38 @@
+{
+  "valid": true,
+  "issues": [],
+  "ingestion": {
+    "train_rows": 24720,
+    "train_columns": 26,
+    "train_engines": 100,
+    "test_rows": 16596,
+    "test_columns": 26,
+    "test_engines": 100,
+    "rul_labels": 100,
+    "rul_matches_test_engines": true,
+    "train_duplicate_unit_cycle": 0,
+    "test_duplicate_unit_cycle": 0,
+    "train_missing_cells": 0,
+    "test_missing_cells": 0
+  },
+  "checksums": {
+    "train_FD003.txt": {
+      "path": "C:\\Users\\bhavy\\Data-Science-Projects\\aviation-mro-predictive-intelligence\\data\\raw\\fd003\\train_FD003.txt",
+      "expected_sha256": "2abbe9968cc5e8eb091980f51b20f62bb4127336d3482cb52071d53bf23329e2",
+      "actual_sha256": "2abbe9968cc5e8eb091980f51b20f62bb4127336d3482cb52071d53bf23329e2",
+      "matches": true
+    },
+    "test_FD003.txt": {
+      "path": "C:\\Users\\bhavy\\Data-Science-Projects\\aviation-mro-predictive-intelligence\\data\\raw\\fd003\\test_FD003.txt",
+      "expected_sha256": "299babd63c8d987cef079c4a425429f33b3a34797d803bbe2ad48c29dbd0d790",
+      "actual_sha256": "299babd63c8d987cef079c4a425429f33b3a34797d803bbe2ad48c29dbd0d790",
+      "matches": true
+    },
+    "RUL_FD003.txt": {
+      "path": "C:\\Users\\bhavy\\Data-Science-Projects\\aviation-mro-predictive-intelligence\\data\\raw\\fd003\\RUL_FD003.txt",
+      "expected_sha256": "df1e0566306b174a2de41c67a3e7a51877889598b78643fc3e5685259091b7cb",
+      "actual_sha256": "df1e0566306b174a2de41c67a3e7a51877889598b78643fc3e5685259091b7cb",
+      "matches": true
+    }
+  }
+}

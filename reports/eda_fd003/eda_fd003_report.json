@@ -1,0 +1,1104 @@
+{
+  "schema_version": "fd003-eda-v1",
+  "generated_at": "2026-12-29T11:04:32.082459+00:00",
+  "seed": 42,
+  "source": {
+    "dataset": "NASA C-MAPSS FD003 simulated engine data",
+    "official_url": "https://phm-datasets.s3.amazonaws.com/NASA/6.+Turbofan+Engine+Degradation+Simulation+Data+Set.zip",
+    "archive_sha256": "c9c5dec12a945a82e8bb4446589d7fb3cc057b5e5d81fa1a12e25ee9912ad3b2",
+    "extraction_date": "2026-12-29",
+    "extraction_note": "Extracted locally from the existing official archive; no fresh download.",
+    "input_sha256": {
+      "train_FD003.txt": "2abbe9968cc5e8eb091980f51b20f62bb4127336d3482cb52071d53bf23329e2",
+      "test_FD003.txt": "299babd63c8d987cef079c4a425429f33b3a34797d803bbe2ad48c29dbd0d790",
+      "RUL_FD003.txt": "df1e0566306b174a2de41c67a3e7a51877889598b78643fc3e5685259091b7cb"
+    }
+  },
+  "validation": {
+    "valid": true,
+    "issues": [],
+    "ingestion": {
+      "train_rows": 24720,
+      "train_columns": 26,
+      "train_engines": 100,
+      "test_rows": 16596,
+      "test_columns": 26,
+      "test_engines": 100,
+      "rul_labels": 100,
+      "rul_matches_test_engines": true,
+      "train_duplicate_unit_cycle": 0,
+      "test_duplicate_unit_cycle": 0,
+      "train_missing_cells": 0,
+      "test_missing_cells": 0
+    },
+    "checksums": {
+      "train_FD003.txt": {
+        "path": "C:\\Users\\bhavy\\Data-Science-Projects\\aviation-mro-predictive-intelligence\\data\\raw\\fd003\\train_FD003.txt",
+        "expected_sha256": "2abbe9968cc5e8eb091980f51b20f62bb4127336d3482cb52071d53bf23329e2",
+        "actual_sha256": "2abbe9968cc5e8eb091980f51b20f62bb4127336d3482cb52071d53bf23329e2",
+        "matches": true
+      },
+      "test_FD003.txt": {
+        "path": "C:\\Users\\bhavy\\Data-Science-Projects\\aviation-mro-predictive-intelligence\\data\\raw\\fd003\\test_FD003.txt",
+        "expected_sha256": "299babd63c8d987cef079c4a425429f33b3a34797d803bbe2ad48c29dbd0d790",
+        "actual_sha256": "299babd63c8d987cef079c4a425429f33b3a34797d803bbe2ad48c29dbd0d790",
+        "matches": true
+      },
+      "RUL_FD003.txt": {
+        "path": "C:\\Users\\bhavy\\Data-Science-Projects\\aviation-mro-predictive-intelligence\\data\\raw\\fd003\\RUL_FD003.txt",
+        "expected_sha256": "df1e0566306b174a2de41c67a3e7a51877889598b78643fc3e5685259091b7cb",
+        "actual_sha256": "df1e0566306b174a2de41c67a3e7a51877889598b78643fc3e5685259091b7cb",
+        "matches": true
+      }
+    }
+  },
+  "datasets": [
+    {
+      "split": "train",
+      "rows": 24720,
+      "columns": 26,
+      "engines": 100,
+      "cycle_min": 1,
+      "cycle_max": 525,
+      "engine_lifetime_min": 145,
+      "engine_lifetime_median": 220.5,
+      "engine_lifetime_max": 525,
+      "missing_cells": 0,
+      "duplicate_rows": 0,
+      "duplicate_unit_cycle": 0
+    },
+    {
+      "split": "test",
+      "rows": 16596,
+      "columns": 26,
+      "engines": 100,
+      "cycle_min": 1,
+      "cycle_max": 475,
+      "engine_lifetime_min": 38,
+      "engine_lifetime_median": 148.0,
+      "engine_lifetime_max": 475,
+      "missing_cells": 0,
+      "duplicate_rows": 0,
+      "duplicate_unit_cycle": 0
+    }
+  ],
+  "assessment": {
+    "operating_conditions": {
+      "train": {
+        "n_joint_combinations": 1479,
+        "rows_in_most_common_combination": 68,
+        "most_common_combination_share": 0.002750809061488673
+      },
+      "test": {
+        "n_joint_combinations": 1364,
+        "rows_in_most_common_combination": 44,
+        "most_common_combination_share": 0.002651241262954929
+      },
+      "regime_count_inferred": null,
+      "interpretation": "Exact setting combinations and within-engine ranges are descriptive only; no regime labels or count are inferred from them."
+    },
+    "fault_mode_grouping": {
+      "available": true,
+      "method": "KMeans on standardized per-engine sensor slopes; train engines only",
+      "candidate_cluster_counts": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "selected_cluster_count": 4,
+      "silhouette_score": 0.4017085687120702,
+      "engine_count": 100,
+      "interpretation": "Exploratory groupings only; labels are not validated fault-mode annotations."
+    },
+    "trend_method": "per-engine linear sensor slopes over the final 20% of training life",
+    "early_late_method": "within-engine mean comparison over first/last 20% of training life",
+    "train_engine_count": 100,
+    "test_engine_count": 100,
+    "train_only_for_degradation_and_grouping": true,
+    "test_rul_used": false,
+    "recommendation": "Do not assume multiple operating regimes from small setting jitter. In Phase 2, compare train-fitted global scaling with no scaling; add condition-aware normalization only if a reproducible, separated regime structure is demonstrated."
+  },
+  "settings": [
+    {
+      "split": "train",
+      "setting": "setting_1",
+      "n_rows": 24720,
+      "n_unique": 160,
+      "min": -0.0086,
+      "max": 0.0086,
+      "mean": -2.3741909385113272e-05,
+      "std": 0.002193544584526439,
+      "iqr": 0.003,
+      "median_within_engine_range": 0.01215,
+      "max_within_engine_range": 0.0152,
+      "variation": "jitter_or_variation"
+    },
+    {
+      "split": "train",
+      "setting": "setting_2",
+      "n_rows": 24720,
+      "n_unique": 14,
+      "min": -0.0006,
+      "max": 0.0007,
+      "mean": 5.068770226537218e-06,
+      "std": 0.0002940428870590445,
+      "iqr": 0.0005,
+      "median_within_engine_range": 0.001,
+      "max_within_engine_range": 0.001,
+      "variation": "jitter_or_variation"
+    },
+    {
+      "split": "train",
+      "setting": "setting_3",
+      "n_rows": 24720,
+      "n_unique": 1,
+      "min": 100.0,
+      "max": 100.0,
+      "mean": 100.0,
+      "std": 0.0,
+      "iqr": 0.0,
+      "median_within_engine_range": 0.0,
+      "max_within_engine_range": 0.0,
+      "variation": "constant"
+    },
+    {
+      "split": "test",
+      "setting": "setting_1",
+      "n_rows": 16596,
+      "n_unique": 150,
+      "min": -0.0087,
+      "max": 0.0083,
+      "mean": -1.6847433116413594e-05,
+      "std": 0.0022013588268169687,
+      "iqr": 0.003,
+      "median_within_engine_range": 0.0116,
+      "max_within_engine_range": 0.0145,
+      "variation": "jitter_or_variation"
+    },
+    {
+      "split": "test",
+      "setting": "setting_2",
+      "n_rows": 16596,
+      "n_unique": 13,
+      "min": -0.0006,
+      "max": 0.0006,
+      "mean": -4.362496987225839e-06,
+      "std": 0.00029419452085708105,
+      "iqr": 0.0006,
+      "median_within_engine_range": 0.001,
+      "max_within_engine_range": 0.001,
+      "variation": "jitter_or_variation"
+    },
+    {
+      "split": "test",
+      "setting": "setting_3",
+      "n_rows": 16596,
+      "n_unique": 1,
+      "min": 100.0,
+      "max": 100.0,
+      "mean": 100.0,
+      "std": 0.0,
+      "iqr": 0.0,
+      "median_within_engine_range": 0.0,
+      "max_within_engine_range": 0.0,
+      "variation": "constant"
+    }
+  ],
+  "sensor_characteristics": [
+    {
+      "split": "train",
+      "sensor": "sensor_01",
+      "n_unique": 1,
+      "std": 0.0,
+      "iqr": 0.0,
+      "min": 518.67,
+      "max": 518.67,
+      "classification": "constant"
+    },
+    {
+      "split": "train",
+      "sensor": "sensor_02",
+      "n_unique": 334,
+      "std": 0.5230311380083125,
+      "iqr": 0.7099999999999227,
+      "min": 640.84,
+      "max": 645.11,
+      "classification": "varying"
+    },
+    {
+      "split": "train",
+      "sensor": "sensor_03",
+      "n_unique": 3358,
+      "std": 6.810418054769426,
+      "iqr": 9.132500000000164,
+      "min": 1564.3,
+      "max": 1615.39,
+      "classification": "varying"
+    },
+    {
+      "split": "train",
+      "sensor": "sensor_04",
+      "n_unique": 4383,
+      "std": 9.773178327387521,
+      "iqr": 13.412499999999909,
+      "min": 1377.06,
+      "max": 1441.16,
+      "classification": "varying"
+    },
+    {
+      "split": "train",
+      "sensor": "sensor_05",
+      "n_unique": 1,
+      "std": 3.55278554007621e-15,
+      "iqr": 0.0,
+      "min": 14.62,
+      "max": 14.62,
+      "classification": "constant"
+    },
+    {
+      "split": "train",
+      "sensor": "sensor_06",
+      "n_unique": 17,
+      "std": 0.018116000048510276,
+      "iqr": 0.030000000000001137,
+      "min": 21.45,
+      "max": 21.61,
+      "classification": "varying"
+    },
+    {
+      "split": "train",
+      "sensor": "sensor_07",
+      "n_unique": 1854,
+      "std": 3.4373428742748646,
+      "iqr": 2.92999999999995,
+      "min": 549.61,
+      "max": 570.49,
+      "classification": "varying"
+    },
+    {
+      "split": "train",
+      "sensor": "sensor_08",
+      "n_unique": 161,
+      "std": 0.1582849283520036,
+      "iqr": 0.13999999999987267,
+      "min": 2386.9,
+      "max": 2388.6,
+      "classification": "varying"
+    },
+    {
+      "split": "train",
+      "sensor": "sensor_09",
+      "n_unique": 7114,
+      "std": 19.980294309113177,
+      "iqr": 18.172500000000582,
+      "min": 9017.98,
+      "max": 9234.35,
+      "classification": "varying"
+    },
+    {
+      "split": "train",
+      "sensor": "sensor_10",
+      "n_unique": 4,
+      "std": 0.0034848490401647348,
+      "iqr": 0.0,
+      "min": 1.29,
+      "max": 1.32,
+      "classification": "near-constant (zero IQR)"
+    },
+    {
+      "split": "train",
+      "sensor": "sensor_11",
+      "n_unique": 170,
+      "std": 0.30007416142325294,
+      "iqr": 0.4100000000000037,
+      "min": 46.69,
+      "max": 48.44,
+      "classification": "varying"
+    },
+    {
+      "split": "train",
+      "sensor": "sensor_12",
+      "n_unique": 1772,
+      "std": 3.2553139774429254,
+      "iqr": 2.6900000000000546,
+      "min": 517.77,
+      "max": 537.4,
+      "classification": "varying"
+    },
+    {
+      "split": "train",
+      "sensor": "sensor_13",
+      "n_unique": 163,
+      "std": 0.15812066988897278,
+      "iqr": 0.1299999999996544,
+      "min": 2386.93,
+      "max": 2388.61,
+      "classification": "varying"
+    },
+    {
+      "split": "train",
+      "sensor": "sensor_14",
+      "n_unique": 6320,
+      "std": 16.504117682690822,
+      "iqr": 14.719999999999345,
+      "min": 8099.68,
+      "max": 8290.55,
+      "classification": "varying"
+    },
+    {
+      "split": "train",
+      "sensor": "sensor_15",
+      "n_unique": 3122,
+      "std": 0.06051161367848584,
+      "iqr": 0.07639999999999958,
+      "min": 8.1563,
+      "max": 8.5705,
+      "classification": "varying"
+    },
+    {
+      "split": "train",
+      "sensor": "sensor_16",
+      "n_unique": 1,
+      "std": 6.939034257961348e-18,
+      "iqr": 0.0,
+      "min": 0.03,
+      "max": 0.03,
+      "classification": "constant"
+    },
+    {
+      "split": "train",
+      "sensor": "sensor_17",
+      "n_unique": 12,
+      "std": 1.7614585070963216,
+      "iqr": 3.0,
+      "min": 388.0,
+      "max": 399.0,
+      "classification": "varying"
+    },
+    {
+      "split": "train",
+      "sensor": "sensor_18",
+      "n_unique": 1,
+      "std": 0.0,
+      "iqr": 0.0,
+      "min": 2388.0,
+      "max": 2388.0,
+      "classification": "constant"
+    },
+    {
+      "split": "train",
+      "sensor": "sensor_19",
+      "n_unique": 1,
+      "std": 0.0,
+      "iqr": 0.0,
+      "min": 100.0,
+      "max": 100.0,
+      "classification": "constant"
+    },
+    {
+      "split": "train",
+      "sensor": "sensor_20",
+      "n_unique": 165,
+      "std": 0.24886469460327212,
+      "iqr": 0.3100000000000023,
+      "min": 38.17,
+      "max": 39.85,
+      "classification": "varying"
+    },
+    {
+      "split": "train",
+      "sensor": "sensor_21",
+      "n_unique": 6440,
+      "std": 0.14923378801551612,
+      "iqr": 0.18710000000000093,
+      "min": 22.8726,
+      "max": 23.9505,
+      "classification": "varying"
+    },
+    {
+      "split": "test",
+      "sensor": "sensor_01",
+      "n_unique": 1,
+      "std": 1.1369026300408383e-13,
+      "iqr": 0.0,
+      "min": 518.67,
+      "max": 518.67,
+      "classification": "constant"
+    },
+    {
+      "split": "test",
+      "sensor": "sensor_02",
+      "n_unique": 274,
+      "std": 0.41884973532810243,
+      "iqr": 0.5699999999999363,
+      "min": 640.91,
+      "max": 644.03,
+      "classification": "varying"
+    },
+    {
+      "split": "test",
+      "sensor": "sensor_03",
+      "n_unique": 2687,
+      "std": 5.538577230487461,
+      "iqr": 7.392500000000155,
+      "min": 1565.08,
+      "max": 1607.13,
+      "classification": "varying"
+    },
+    {
+      "split": "test",
+      "sensor": "sensor_04",
+      "n_unique": 3250,
+      "std": 7.1503646873327416,
+      "iqr": 9.789999999999964,
+      "min": 1379.38,
+      "max": 1430.21,
+      "classification": "varying"
+    },
+    {
+      "split": "test",
+      "sensor": "sensor_05",
+      "n_unique": 1,
+      "std": 3.55282071887762e-15,
+      "iqr": 0.0,
+      "min": 14.62,
+      "max": 14.62,
+      "classification": "constant"
+    },
+    {
+      "split": "test",
+      "sensor": "sensor_06",
+      "n_unique": 7,
+      "std": 0.01649688945339977,
+      "iqr": 0.030000000000001137,
+      "min": 21.55,
+      "max": 21.61,
+      "classification": "varying"
+    },
+    {
+      "split": "test",
+      "sensor": "sensor_07",
+      "n_unique": 1339,
+      "std": 2.236182217152935,
+      "iqr": 1.8400000000000318,
+      "min": 549.55,
+      "max": 567.68,
+      "classification": "varying"
+    },
+    {
+      "split": "test",
+      "sensor": "sensor_08",
+      "n_unique": 153,
+      "std": 0.15020655731373087,
+      "iqr": 0.11000000000012733,
+      "min": 2386.93,
+      "max": 2388.5,
+      "classification": "varying"
+    },
+    {
+      "split": "test",
+      "sensor": "sensor_09",
+      "n_unique": 4750,
+      "std": 12.001786193710627,
+      "iqr": 13.139999999999418,
+      "min": 9023.01,
+      "max": 9119.47,
+      "classification": "varying"
+    },
+    {
+      "split": "test",
+      "sensor": "sensor_10",
+      "n_unique": 3,
+      "std": 0.002120888032754706,
+      "iqr": 0.0,
+      "min": 1.29,
+      "max": 1.31,
+      "classification": "near-constant (zero IQR)"
+    },
+    {
+      "split": "test",
+      "sensor": "sensor_11",
+      "n_unique": 147,
+      "std": 0.21726486394222602,
+      "iqr": 0.30999999999999517,
+      "min": 46.65,
+      "max": 48.25,
+      "classification": "varying"
+    },
+    {
+      "split": "test",
+      "sensor": "sensor_12",
+      "n_unique": 1277,
+      "std": 2.113487945503978,
+      "iqr": 1.6299999999999955,
+      "min": 517.67,
+      "max": 535.63,
+      "classification": "varying"
+    },
+    {
+      "split": "test",
+      "sensor": "sensor_13",
+      "n_unique": 155,
+      "std": 0.14977059353019273,
+      "iqr": 0.11000000000012733,
+      "min": 2386.94,
+      "max": 2388.53,
+      "classification": "varying"
+    },
+    {
+      "split": "test",
+      "sensor": "sensor_14",
+      "n_unique": 4233,
+      "std": 9.97427240303001,
+      "iqr": 10.8799999999992,
+      "min": 8105.45,
+      "max": 8191.38,
+      "classification": "varying"
+    },
+    {
+      "split": "test",
+      "sensor": "sensor_15",
+      "n_unique": 2128,
+      "std": 0.04133206089318918,
+      "iqr": 0.05542499999999961,
+      "min": 8.198,
+      "max": 8.5328,
+      "classification": "varying"
+    },
+    {
+      "split": "test",
+      "sensor": "sensor_16",
+      "n_unique": 1,
+      "std": 1.3878205933115702e-17,
+      "iqr": 0.0,
+      "min": 0.03,
+      "max": 0.03,
+      "classification": "constant"
+    },
+    {
+      "split": "test",
+      "sensor": "sensor_17",
+      "n_unique": 12,
+      "std": 1.3909092354477604,
+      "iqr": 2.0,
+      "min": 387.0,
+      "max": 398.0,
+      "classification": "varying"
+    },
+    {
+      "split": "test",
+      "sensor": "sensor_18",
+      "n_unique": 1,
+      "std": 0.0,
+      "iqr": 0.0,
+      "min": 2388.0,
+      "max": 2388.0,
+      "classification": "constant"
+    },
+    {
+      "split": "test",
+      "sensor": "sensor_19",
+      "n_unique": 1,
+      "std": 0.0,
+      "iqr": 0.0,
+      "min": 100.0,
+      "max": 100.0,
+      "classification": "constant"
+    },
+    {
+      "split": "test",
+      "sensor": "sensor_20",
+      "n_unique": 133,
+      "std": 0.17481740649448135,
+      "iqr": 0.22999999999999687,
+      "min": 38.32,
+      "max": 39.75,
+      "classification": "varying"
+    },
+    {
+      "split": "test",
+      "sensor": "sensor_21",
+      "n_unique": 4439,
+      "std": 0.10541536419440932,
+      "iqr": 0.13789999999999836,
+      "min": 23.039,
+      "max": 23.8496,
+      "classification": "varying"
+    }
+  ],
+  "train_test_distribution_shift": [
+    {
+      "sensor": "sensor_01",
+      "n_train": 24720,
+      "n_test": 16596,
+      "ks_d": 0.0,
+      "p_value": 1.0,
+      "p_adj_holm": 1.0,
+      "analysis_type": "exploratory"
+    },
+    {
+      "sensor": "sensor_02",
+      "n_train": 24720,
+      "n_test": 16596,
+      "ks_d": 0.14808270562329917,
+      "p_value": 1.5645774766124803e-190,
+      "p_adj_holm": 2.0339507195962244e-189,
+      "analysis_type": "exploratory"
+    },
+    {
+      "sensor": "sensor_03",
+      "n_train": 24720,
+      "n_test": 16596,
+      "ks_d": 0.15405156699356726,
+      "p_value": 3.00435334260471e-206,
+      "p_adj_holm": 4.806965348167536e-205,
+      "analysis_type": "exploratory"
+    },
+    {
+      "sensor": "sensor_04",
+      "n_train": 24720,
+      "n_test": 16596,
+      "ks_d": 0.16718547807753426,
+      "p_value": 4.547537048373668e-243,
+      "p_adj_holm": 8.185566687072602e-242,
+      "analysis_type": "exploratory"
+    },
+    {
+      "sensor": "sensor_05",
+      "n_train": 24720,
+      "n_test": 16596,
+      "ks_d": 0.0,
+      "p_value": 1.0,
+      "p_adj_holm": 1.0,
+      "analysis_type": "exploratory"
+    },
+    {
+      "sensor": "sensor_06",
+      "n_train": 24720,
+      "n_test": 16596,
+      "ks_d": 0.071324240020405,
+      "p_value": 2.262034928705273e-44,
+      "p_adj_holm": 1.5834244500936912e-43,
+      "analysis_type": "exploratory"
+    },
+    {
+      "sensor": "sensor_07",
+      "n_train": 24720,
+      "n_test": 16596,
+      "ks_d": 0.08239527831013205,
+      "p_value": 4.307320248108572e-59,
+      "p_adj_holm": 3.876588223297715e-58,
+      "analysis_type": "exploratory"
+    },
+    {
+      "sensor": "sensor_08",
+      "n_train": 24720,
+      "n_test": 16596,
+      "ks_d": 0.15067155613588012,
+      "p_value": 2.854395344893221e-197,
+      "p_adj_holm": 4.281593017339831e-196,
+      "analysis_type": "exploratory"
+    },
+    {
+      "sensor": "sensor_09",
+      "n_train": 24720,
+      "n_test": 16596,
+      "ks_d": 0.19094550213292716,
+      "p_value": 1.5177173e-317,
+      "p_adj_holm": 3.1872063e-316,
+      "analysis_type": "exploratory"
+    },
+    {
+      "sensor": "sensor_10",
+      "n_train": 24720,
+      "n_test": 16596,
+      "ks_d": 0.07085609001584192,
+      "p_value": 8.511734763011567e-44,
+      "p_adj_holm": 5.10704085780694e-43,
+      "analysis_type": "exploratory"
+    },
+    {
+      "sensor": "sensor_11",
+      "n_train": 24720,
+      "n_test": 16596,
+      "ks_d": 0.1689911535590516,
+      "p_value": 2.2616996744428084e-248,
+      "p_adj_holm": 4.297229381441336e-247,
+      "analysis_type": "exploratory"
+    },
+    {
+      "sensor": "sensor_12",
+      "n_train": 24720,
+      "n_test": 16596,
+      "ks_d": 0.08134972867482404,
+      "p_value": 1.3048097658166986e-57,
+      "p_adj_holm": 1.043847812653359e-56,
+      "analysis_type": "exploratory"
+    },
+    {
+      "sensor": "sensor_13",
+      "n_train": 24720,
+      "n_test": 16596,
+      "ks_d": 0.14823334433142143,
+      "p_value": 6.39061819501517e-191,
+      "p_adj_holm": 8.946865473021239e-190,
+      "analysis_type": "exploratory"
+    },
+    {
+      "sensor": "sensor_14",
+      "n_train": 24720,
+      "n_test": 16596,
+      "ks_d": 0.1765126173811915,
+      "p_value": 4.305295824603426e-271,
+      "p_adj_holm": 8.610591649206853e-270,
+      "analysis_type": "exploratory"
+    },
+    {
+      "sensor": "sensor_15",
+      "n_train": 24720,
+      "n_test": 16596,
+      "ks_d": 0.09913483656138922,
+      "p_value": 2.1044060233623204e-85,
+      "p_adj_holm": 2.5252872280347847e-84,
+      "analysis_type": "exploratory"
+    },
+    {
+      "sensor": "sensor_16",
+      "n_train": 24720,
+      "n_test": 16596,
+      "ks_d": 0.0,
+      "p_value": 1.0,
+      "p_adj_holm": 1.0,
+      "analysis_type": "exploratory"
+    },
+    {
+      "sensor": "sensor_17",
+      "n_train": 24720,
+      "n_test": 16596,
+      "ks_d": 0.15528779890814726,
+      "p_value": 1.3910399482381022e-209,
+      "p_adj_holm": 2.3647679120047736e-208,
+      "analysis_type": "exploratory"
+    },
+    {
+      "sensor": "sensor_18",
+      "n_train": 24720,
+      "n_test": 16596,
+      "ks_d": 0.0,
+      "p_value": 1.0,
+      "p_adj_holm": 1.0,
+      "analysis_type": "exploratory"
+    },
+    {
+      "sensor": "sensor_19",
+      "n_train": 24720,
+      "n_test": 16596,
+      "ks_d": 0.0,
+      "p_value": 1.0,
+      "p_adj_holm": 1.0,
+      "analysis_type": "exploratory"
+    },
+    {
+      "sensor": "sensor_20",
+      "n_train": 24720,
+      "n_test": 16596,
+      "ks_d": 0.08778986982475599,
+      "p_value": 4.882476902239473e-67,
+      "p_adj_holm": 5.37072459246342e-66,
+      "analysis_type": "exploratory"
+    },
+    {
+      "sensor": "sensor_21",
+      "n_train": 24720,
+      "n_test": 16596,
+      "ks_d": 0.0868485095250464,
+      "p_value": 1.2931876907115641e-65,
+      "p_adj_holm": 1.2931876907115641e-64,
+      "analysis_type": "exploratory"
+    }
+  ],
+  "degradation_trends": [
+    {
+      "sensor": "sensor_01",
+      "n_engines_x": null,
+      "median_slope_per_cycle": null,
+      "mean_slope_per_cycle": null,
+      "fraction_positive": null,
+      "fraction_negative": null,
+      "n_engines_y": 100,
+      "median_change": 0.0,
+      "mean_change": 0.0,
+      "fraction_increased": 0.0,
+      "fraction_decreased": 0.0
+    },
+    {
+      "sensor": "sensor_02",
+      "n_engines_x": 100.0,
+      "median_slope_per_cycle": 0.01625085916373397,
+      "mean_slope_per_cycle": 0.017164510761873416,
+      "fraction_positive": 1.0,
+      "fraction_negative": 0.0,
+      "n_engines_y": 100,
+      "median_change": 0.8512902097903066,
+      "mean_change": 0.86454449447039,
+      "fraction_increased": 1.0,
+      "fraction_decreased": 0.0
+    },
+    {
+      "sensor": "sensor_03",
+      "n_engines_x": 100.0,
+      "median_slope_per_cycle": 0.21950710947896643,
+      "mean_slope_per_cycle": 0.23176915311517757,
+      "fraction_positive": 1.0,
+      "fraction_negative": 0.0,
+      "n_engines_y": 100,
+      "median_change": 11.716574980574705,
+      "mean_change": 11.594947813693743,
+      "fraction_increased": 1.0,
+      "fraction_decreased": 0.0
+    },
+    {
+      "sensor": "sensor_04",
+      "n_engines_x": 100.0,
+      "median_slope_per_cycle": 0.3498265601486927,
+      "mean_slope_per_cycle": 0.37024061597120395,
+      "fraction_positive": 1.0,
+      "fraction_negative": 0.0,
+      "n_engines_y": 100,
+      "median_change": 18.293636752136763,
+      "mean_change": 18.425866575013803,
+      "fraction_increased": 1.0,
+      "fraction_decreased": 0.0
+    },
+    {
+      "sensor": "sensor_05",
+      "n_engines_x": null,
+      "median_slope_per_cycle": null,
+      "mean_slope_per_cycle": null,
+      "fraction_positive": null,
+      "fraction_negative": null,
+      "n_engines_y": 100,
+      "median_change": 0.0,
+      "mean_change": 0.0,
+      "fraction_increased": 0.0,
+      "fraction_decreased": 0.0
+    },
+    {
+      "sensor": "sensor_06",
+      "n_engines_x": 44.0,
+      "median_slope_per_cycle": 3.8836772983118586e-05,
+      "mean_slope_per_cycle": 2.9096606066448e-05,
+      "fraction_positive": 0.8181818181818182,
+      "fraction_negative": 0.18181818181818182,
+      "n_engines_y": 100,
+      "median_change": 0.00021167557932244563,
+      "mean_change": -0.0019341954204480415,
+      "fraction_increased": 0.53,
+      "fraction_decreased": 0.25
+    },
+    {
+      "sensor": "sensor_07",
+      "n_engines_x": 100.0,
+      "median_slope_per_cycle": -0.022348589532799615,
+      "mean_slope_per_cycle": 0.0546528014228715,
+      "fraction_positive": 0.44,
+      "fraction_negative": 0.56,
+      "n_engines_y": 100,
+      "median_change": -1.3489663865546504,
+      "mean_change": 3.0268197165235065,
+      "fraction_increased": 0.44,
+      "fraction_decreased": 0.56
+    },
+    {
+      "sensor": "sensor_08",
+      "n_engines_x": 100.0,
+      "median_slope_per_cycle": 0.0038718859480395404,
+      "mean_slope_per_cycle": 0.004465302754106784,
+      "fraction_positive": 1.0,
+      "fraction_negative": 0.0,
+      "n_engines_y": 100,
+      "median_change": 0.18578431372588966,
+      "mean_change": 0.24004423385179052,
+      "fraction_increased": 1.0,
+      "fraction_decreased": 0.0
+    },
+    {
+      "sensor": "sensor_09",
+      "n_engines_x": 100.0,
+      "median_slope_per_cycle": 0.6731167292633646,
+      "mean_slope_per_cycle": 0.6840043051433967,
+      "fraction_positive": 0.82,
+      "fraction_negative": 0.18,
+      "n_engines_y": 100,
+      "median_change": 41.97041339396401,
+      "mean_change": 32.77352532790752,
+      "fraction_increased": 0.83,
+      "fraction_decreased": 0.17
+    },
+    {
+      "sensor": "sensor_10",
+      "n_engines_x": null,
+      "median_slope_per_cycle": null,
+      "mean_slope_per_cycle": null,
+      "fraction_positive": null,
+      "fraction_negative": null,
+      "n_engines_y": 100,
+      "median_change": 0.0,
+      "mean_change": 0.004275995374326807,
+      "fraction_increased": 0.44,
+      "fraction_decreased": 0.0
+    },
+    {
+      "sensor": "sensor_11",
+      "n_engines_x": 100.0,
+      "median_slope_per_cycle": 0.0113714936186174,
+      "mean_slope_per_cycle": 0.012032492665492878,
+      "fraction_positive": 1.0,
+      "fraction_negative": 0.0,
+      "n_engines_y": 100,
+      "median_change": 0.6044802118171546,
+      "mean_change": 0.5879168071461945,
+      "fraction_increased": 1.0,
+      "fraction_decreased": 0.0
+    },
+    {
+      "sensor": "sensor_12",
+      "n_engines_x": 100.0,
+      "median_slope_per_cycle": -0.018554910002278366,
+      "mean_slope_per_cycle": 0.05493623419639408,
+      "fraction_positive": 0.44,
+      "fraction_negative": 0.56,
+      "n_engines_y": 100,
+      "median_change": -1.183709893048274,
+      "mean_change": 3.0124812119087028,
+      "fraction_increased": 0.44,
+      "fraction_decreased": 0.56
+    },
+    {
+      "sensor": "sensor_13",
+      "n_engines_x": 100.0,
+      "median_slope_per_cycle": 0.003725999326824516,
+      "mean_slope_per_cycle": 0.004554556988327834,
+      "fraction_positive": 1.0,
+      "fraction_negative": 0.0,
+      "n_engines_y": 100,
+      "median_change": 0.18246685606072788,
+      "mean_change": 0.23972605202424802,
+      "fraction_increased": 1.0,
+      "fraction_decreased": 0.0
+    },
+    {
+      "sensor": "sensor_14",
+      "n_engines_x": 100.0,
+      "median_slope_per_cycle": 0.4975201078787307,
+      "mean_slope_per_cycle": 0.501750287158093,
+      "fraction_positive": 0.77,
+      "fraction_negative": 0.23,
+      "n_engines_y": 100,
+      "median_change": 32.815631221720196,
+      "mean_change": 23.910379935616184,
+      "fraction_increased": 0.76,
+      "fraction_decreased": 0.24
+    },
+    {
+      "sensor": "sensor_15",
+      "n_engines_x": 100.0,
+      "median_slope_per_cycle": 0.0009200388618173009,
+      "mean_slope_per_cycle": 9.6412427167994e-05,
+      "fraction_positive": 0.56,
+      "fraction_negative": 0.44,
+      "n_engines_y": 100,
+      "median_change": 0.05536956043956032,
+      "mean_change": -0.004251361743708415,
+      "fraction_increased": 0.56,
+      "fraction_decreased": 0.44
+    },
+    {
+      "sensor": "sensor_16",
+      "n_engines_x": null,
+      "median_slope_per_cycle": null,
+      "mean_slope_per_cycle": null,
+      "fraction_positive": null,
+      "fraction_negative": null,
+      "n_engines_y": 100,
+      "median_change": 0.0,
+      "mean_change": 0.0,
+      "fraction_increased": 0.0,
+      "fraction_decreased": 0.0
+    },
+    {
+      "sensor": "sensor_17",
+      "n_engines_x": 100.0,
+      "median_slope_per_cycle": 0.05779352226720647,
+      "mean_slope_per_cycle": 0.060935562847252524,
+      "fraction_positive": 1.0,
+      "fraction_negative": 0.0,
+      "n_engines_y": 100,
+      "median_change": 3.216580756013741,
+      "mean_change": 3.145655289479075,
+      "fraction_increased": 1.0,
+      "fraction_decreased": 0.0
+    },
+    {
+      "sensor": "sensor_18",
+      "n_engines_x": null,
+      "median_slope_per_cycle": null,
+      "mean_slope_per_cycle": null,
+      "fraction_positive": null,
+      "fraction_negative": null,
+      "n_engines_y": 100,
+      "median_change": 0.0,
+      "mean_change": 0.0,
+      "fraction_increased": 0.0,
+      "fraction_decreased": 0.0
+    },
+    {
+      "sensor": "sensor_19",
+      "n_engines_x": null,
+      "median_slope_per_cycle": null,
+      "mean_slope_per_cycle": null,
+      "fraction_positive": null,
+      "fraction_negative": null,
+      "n_engines_y": 100,
+      "median_change": 0.0,
+      "mean_change": 0.0,
+      "fraction_increased": 0.0,
+      "fraction_decreased": 0.0
+    },
+    {
+      "sensor": "sensor_20",
+      "n_engines_x": 100.0,
+      "median_slope_per_cycle": -0.004592146035277319,
+      "mean_slope_per_cycle": -0.0010458607531910061,
+      "fraction_positive": 0.44,
+      "fraction_negative": 0.56,
+      "n_engines_y": 100,
+      "median_change": -0.26889802631578874,
+      "mean_change": -0.02833020649205345,
+      "fraction_increased": 0.44,
+      "fraction_decreased": 0.56
+    },
+    {
+      "sensor": "sensor_21",
+      "n_engines_x": 100.0,
+      "median_slope_per_cycle": -0.0024486830125704756,
+      "mean_slope_per_cycle": -0.0004003140637779917,
+      "fraction_positive": 0.44,
+      "fraction_negative": 0.56,
+      "n_engines_y": 100,
+      "median_change": -0.16437571428571474,
+      "mean_change": -0.013102357441153708,
+      "fraction_increased": 0.44,
+      "fraction_decreased": 0.56
+    }
+  ],
+  "limitations": [
+    "FD003 is NASA C-MAPSS simulated data, not physical engine telemetry.",
+    "Settings and sensor values are in recorded units; physical units are not specified in the included documentation.",
+    "Train/test comparisons are descriptive; test RUL is not used in assessment or EDA.",
+    "Degradation slopes, early/late changes, and groups use training engines only.",
+    "Exploratory KMeans groups are not validated fault-mode labels or confirmatory findings.",
+    "No test RUL labels are expanded to cycle-level targets."
+  ]
+}

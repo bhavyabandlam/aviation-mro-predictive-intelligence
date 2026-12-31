@@ -91,9 +91,7 @@ def shap_version() -> str:
 class RulExplainerConfig:
     """Configuration for RUL SHAP explanation generation."""
 
-    background_size: int = 100
     n_local_per_group: int = 6
-    random_seed: int = 42
 
 
 @dataclass
@@ -123,6 +121,7 @@ class RulExplanationResult:
     n_features: int
     explainer_type: str
     model_output: str
+    feature_perturbation: str
     background_size: int
     global_importance: list[dict[str, Any]]
     local_explanations: list[LocalExplanation]
@@ -249,22 +248,20 @@ def run(cfg: RulExplainerConfig | None = None) -> RulExplanationResult:
     data = _reconstruct_features(artifact)
     feature_names: list[str] = list(artifact.feature_names)
 
-    train_df: pd.DataFrame = data["train_df"]
     test_last: pd.DataFrame = data["test_last"]
 
-    X_train_scaled = _transform_features(artifact, train_df[feature_names])
     X_test_scaled = _transform_features(artifact, test_last[feature_names])
 
-    # Deterministic background sample of training data.
-    rng = np.random.RandomState(cfg.random_seed)
-    bg_n = min(cfg.background_size, len(X_train_scaled))
-    bg_idx = rng.choice(len(X_train_scaled), size=bg_n, replace=False)
-    background = X_train_scaled[bg_idx]
-
-    explainer = shap.TreeExplainer(artifact.best_model, data=background, model_output="raw")
+    explainer = shap.TreeExplainer(
+        artifact.best_model,
+        feature_perturbation="tree_path_dependent",
+        model_output="raw",
+    )
     expected_value = float(np.asarray(explainer.expected_value).ravel()[0])
 
-    shap_values = np.asarray(explainer.shap_values(X_test_scaled), dtype=float)
+    shap_values = np.asarray(
+        explainer.shap_values(X_test_scaled, check_additivity=True), dtype=float
+    )
     predictions = np.asarray(artifact.best_model.predict(X_test_scaled), dtype=float)
 
     # Raw (unscaled) engineered feature values for display/provenance.
@@ -351,7 +348,8 @@ def run(cfg: RulExplainerConfig | None = None) -> RulExplanationResult:
         n_features=len(feature_names),
         explainer_type=type(explainer).__name__,
         model_output="raw",
-        background_size=int(bg_n),
+        feature_perturbation="tree_path_dependent",
+        background_size=0,
         global_importance=global_importance,
         local_explanations=local,
         consistency=consistency,
@@ -362,7 +360,8 @@ def run(cfg: RulExplainerConfig | None = None) -> RulExplanationResult:
             "Explanations use the NASA C-MAPSS FD001 simulated benchmark, not real fleet data.",
             "SHAP values are in the scaled model-input space (standardised), not original units.",
             "Correlations do not imply causation.",
-            "Background sample is a deterministic subset of training engines.",
+            "Tree-path-dependent SHAP uses training-path cover statistics; no explicit "
+            "background sample is used.",
         ],
     )
 

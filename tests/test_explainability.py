@@ -141,7 +141,8 @@ class TestProvenance:
     def test_metadata_present(self, result) -> None:
         assert result.model_version == "baseline_rul_model_v2"
         assert result.dataset_fingerprint, "expected dataset fingerprint"
-        assert result.background_size > 0
+        assert result.feature_perturbation == "tree_path_dependent"
+        assert result.background_size == 0
         assert "causation" in result.causation_disclaimer.lower()
         assert "scaled" in result.feature_space_note.lower()
         assert result.shap_version != "not-installed"

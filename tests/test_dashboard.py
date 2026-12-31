@@ -120,20 +120,32 @@ class TestComponents:
         def artifact_group(prefix: str, count: int, present: int) -> dict[str, dict[str, bool]]:
             return {f"{prefix}-{index}": {"exists": index < present} for index in range(count)}
 
-        cases = ((4, 4, 3, 3, "7/7"), (4, 0, 3, 0, "0/7"))
-        for fd001_count, fd001_present, fd002_count, fd002_present, expected in cases:
+        cases = ((4, 4, 3, 3, 2, 2, "9/9"), (4, 0, 3, 0, 2, 0, "0/9"))
+        for (
+            fd001_count,
+            fd001_present,
+            fd002_count,
+            fd002_present,
+            fd003_count,
+            fd003_present,
+            expected,
+        ) in cases:
             code = (
                 "from dashboard import data_loader as _dl\n"
                 "_original_model_status = _dl.model_artifact_status\n"
                 "_original_fd002_status = _dl.fd002_artifact_status\n"
+                "_original_fd003_status = _dl.fd003_artifact_status\n"
                 f"_dl.model_artifact_status = lambda: "
                 f"{artifact_group('fd001', fd001_count, fd001_present)!r}\n"
                 f"_dl.fd002_artifact_status = lambda: "
                 f"{artifact_group('fd002', fd002_count, fd002_present)!r}\n"
+                f"_dl.fd003_artifact_status = lambda: "
+                f"{artifact_group('fd003', fd003_count, fd003_present)!r}\n"
                 "from dashboard.components import AeroTopBar\n"
                 "AeroTopBar()\n"
                 "_dl.model_artifact_status = _original_model_status\n"
                 "_dl.fd002_artifact_status = _original_fd002_status\n"
+                "_dl.fd003_artifact_status = _original_fd003_status\n"
             )
             at = AppTest.from_string(code, default_timeout=30).run()
             assert not at.exception

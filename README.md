@@ -7,9 +7,9 @@ deliver exploratory analysis, remaining-useful-life (RUL) prediction, anomaly
 detection, demand forecasting, inventory analytics, financial analytics and
 explainability — all surfaced through a Streamlit dashboard.
 
-> **Data notice:** NASA FD001 and FD002 are *simulations*; all MRO business data is
-> *synthetic* (generated with seed=42). This project is for development and
-> demonstration, not production decision-making.
+> **Data notice:** NASA FD001, FD002 and FD003 are *simulations*; all MRO
+> business data is *synthetic* (generated with seed=42). This project is for
+> development and demonstration, not production decision-making.
 
 ## Business Problem
 
@@ -78,6 +78,30 @@ later dataset milestone, not project Phase 2 — see Future Roadmap.)
 - Test RUL Targets: 259 rows × 3 columns
 - Engineered features: 105 (5 per sensor × 21 sensors)
 
+### FD003 Phases 1–6 (Implemented)
+
+FD003 is a simulated, single-operating-condition benchmark with two fault
+modes. Phases 1–6 cover EDA, feature engineering and RUL/anomaly baselines,
+post-hoc diagnostics, model registry and SHAP publication, dashboard
+integration, and documentation/CI closure.
+
+- Raw dimensions: 24,720 training rows and 16,596 test rows, 100 engines per
+  split. Five constant sensors are dropped; `sensor_10` has zero IQR and is
+  excluded from the selected RUL model.
+- Processed Parquet is versioned: `data/processed/fd003/CURRENT` points to
+  `data/processed/fd003/versions/<run_id>/`. Model artifacts are
+  `models/fd003_rul_selected_v1.joblib` and
+  `models/fd003_anomaly_v1.joblib`; FD003 has no CondNorm artifact.
+- RUL: selected `RandomForest`, no scaling; grouped-CV RMSE **15.348** cycles;
+  official final-cycle test RMSE **18.694** and R² **0.7961**. No NASA
+  asymmetric score is reported.
+- Anomaly: unsupervised validation candidates only—**1,132 / 24.04%** with
+  `engine_age`, compared with **766 / 16.27%** for the sensor-only ablation.
+  There are no confirmed anomaly labels, precision/recall is not established,
+  and the official test set was not evaluated for anomaly detection.
+- The four late-life slope groups (silhouette **0.402**) are exploratory and
+  descriptive, not validated fault-mode labels.
+
 ## Technology Stack
 
 | Category | Technology |
@@ -104,6 +128,17 @@ later dataset milestone, not project Phase 2 — see Future Roadmap.)
 | `RUL_FD001.txt` | 100 RUL values |
 
 Single operating condition, 26 columns (unit, cycle, 3 settings, 21 sensors).
+
+### NASA C-MAPSS FD003
+
+| File | Description |
+|------|-------------|
+| `train_FD003.txt` | 24,720 rows, 100 engines, run-to-failure |
+| `test_FD003.txt` | 16,596 rows, 100 engines, truncated |
+| `RUL_FD003.txt` | 100 official RUL values |
+
+Single operating condition, two simulated fault modes, and 26 raw columns
+(unit, cycle, 3 settings, 21 sensors).
 
 ### NASA C-MAPSS FD002
 
@@ -135,6 +170,8 @@ Six operating conditions (altitude, Mach, throttle resolver angles), 26 columns.
 | **FD001 RUL prediction** (GradientBoosting) | Test **MAE 13.49**, **RMSE 18.25**, **R² 0.807** |
 | **FD001 Anomaly detection** (IsolationForest) | Unsupervised; 182 features; default threshold −0.0796 |
 | **FD002 Data Pipeline** | 71/71 tests passing; condition-aware normalization; 105 features |
+| **FD003 RUL prediction** (RandomForest) | Grouped-CV RMSE **15.348**; official test RMSE **18.694**, R² **0.7961**; no scaling |
+| **FD003 Anomaly scoring** (IsolationForest) | Validation candidates only: **1,132 / 24.04%** with `engine_age`; **766 / 16.27%** sensor-only ablation |
 | Demand forecasting (seasonal-naive) | Test MAE 2.77, WAPE 0.55 (period 52) |
 | Inventory analytics | 150 parts; 421 replenishment recommendations |
 | Financial analytics | Baseline ≈ **$897.9M/yr**; best scenario saves ≈ **$187.5M** |
@@ -157,7 +194,7 @@ pip install -r requirements.txt
 
 ## Quick Start
 
-### FD001 Dashboard
+### Dashboard (FD001 default; FD002 and FD003 selectable)
 
 ```bash
 streamlit run src/dashboard/app.py
@@ -165,7 +202,12 @@ streamlit run src/dashboard/app.py
 
 The dashboard opens at `http://localhost:8501` with 9 pages covering EDA, RUL
 prediction, anomaly detection, forecasting, inventory, financial analytics, and
-explainability.
+explainability. The dataset selector keeps FD001 as its default and also
+supports FD002 and FD003.
+
+FD003 reports and model cards are optional saved inputs; missing EDA PNG plots
+under `reports/eda_fd003/plots/` are handled as an empty state. The dashboard
+does not retrain models.
 
 ### FD002 Data Pipeline
 
@@ -215,8 +257,9 @@ src/profile_fd001.py     FD001 profiling CLI
 src/profile_fd002.py     FD002 profiling CLI
 data/raw/fd001/          NASA FD001 raw data
 data/raw/fd002/          NASA FD002 raw data
+data/raw/fd003/          NASA FD003 raw data
 data/processed/          Parquet datasets (gitignored)
-models/                  Saved model artefacts (*.pkl, gitignored)
+models/                  Saved model artefacts (gitignored)
 reports/                 JSON/Markdown reports and plots
 tests/                   Pytest suites (71 FD002 tests + FD001 suites)
 docs/                    DATA_SOURCES.md, PROFILING_FD001.md, EXPLAINABILITY.md
@@ -270,7 +313,7 @@ pytest tests/test_fd002_publication.py -v
 ### Full Test Suite
 
 ```bash
-pytest -q                              # full suite (FD001 + FD002)
+pytest -q                              # full suite (FD001 + FD002 + FD003)
 pytest tests/test_explainability.py -v # focused SHAP tests
 pytest tests/test_dashboard.py -v      # Streamlit smoke (all 9 pages)
 ```
@@ -300,6 +343,7 @@ imported by the core pipeline. They are development utilities, not production co
 
 - **NASA C-MAPSS FD001** — simulated turbofan run-to-failure, single condition (EDA, RUL, Anomaly).
 - **NASA C-MAPSS FD002** — simulated turbofan run-to-failure, six operating conditions (Phase 1 data engineering).
+- **NASA C-MAPSS FD003** — simulated turbofan run-to-failure, single operating condition and two fault modes (Phases 1–6; exploratory groups are not fault labels).
 - **Synthetic MRO demand** (`synthetic_mro_v1`, seed=42) — forecasting, inventory.
 - **Synthetic inventory** (`synthetic_inventory_v1`, seed=42) — inventory, financial.
 - **Synthetic financial** (`synthetic_financial_v1`, seed=42) — financial.
@@ -318,10 +362,12 @@ Methodology, validation and regeneration: `docs/EXPLAINABILITY.md`.
 ## Limitations & Technical Debt
 
 ### NASA Datasets
-- FD001 and FD002 are **simulated**; MRO/financial data is **synthetic** — not real airline records.
+- FD001, FD002 and FD003 are **simulated**; MRO/financial data is **synthetic** — not real airline records.
 - FD002 Phase 1 covers data engineering and Phase 2 covers EDA/statistics. FD002 RUL
   and anomaly predictive models were implemented in a later milestone (`fd002_baseline.py`,
   `fd002_candidates.py`, and `fd002_anomaly.py`).
+- FD003 anomaly scores are unconfirmed validation candidates; precision/recall is
+  not established and no anomaly evaluation was performed on the official test set.
 
 ### FD001 Models
 - SHAP values are in the **scaled** model-input space, not original sensor units.
@@ -340,7 +386,7 @@ Methodology, validation and regeneration: `docs/EXPLAINABILITY.md`.
 
 ## Future Roadmap
 
-1. **FD003/FD004** — Additional operating conditions and fault modes
+1. **FD004** — Additional operating conditions and fault modes
 2. **NASA N-CMAPSS (DS-02)** — Advanced engine simulation dataset
 3. **BTS (DS-03)** — Independent operational-performance data
 4. **OurAirports reference data (DS-04; DS-06 in `docs/SRS.md`)** — Optional airport-level analysis
@@ -359,6 +405,8 @@ Methodology, validation and regeneration: `docs/EXPLAINABILITY.md`.
 - `docs/BEGINNERS_GUIDE.md` — beginner-friendly, step-by-step implementation manual
 - `docs/DATA_SOURCES.md` — data provenance
 - `docs/EDA_FD002.md` — FD002 EDA and statistics (Phase 2) findings
+- `docs/EDA_FD003.md`, `docs/MODELING_FD003.md`, and `docs/DIAGNOSTICS_FD003.md` — FD003 analysis and model evidence
+- `docs/MODEL_CARD.md` and `docs/DATA_DICTIONARY.md` — model and processed-data references
 - `docs/EXPLAINABILITY.md` — SHAP methodology
 - `docs/PROFILING_FD001.md` — FD001 profiling
 

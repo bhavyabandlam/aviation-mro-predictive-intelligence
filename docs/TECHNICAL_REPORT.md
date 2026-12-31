@@ -153,15 +153,16 @@ Verified baseline ≈ **$897.9M/yr**; best scenario (Combined Optimization) save
 
 ## 10. Explainability — SHAP (`explainability/rul_explainer.py`)
 
-- **Explainer:** `shap.TreeExplainer(best_model, data=background, model_output="raw")`
-  (exact for the GradientBoosting tree ensemble; model reused, **not retrained**).
+- **Explainer:** `shap.TreeExplainer(best_model, feature_perturbation="tree_path_dependent", model_output="raw")`
+  (exact for the GradientBoosting tree ensemble; `check_additivity=True`; model reused, **not retrained**).
 - **Exact preprocessing/order:** features reconstructed with the model-card `FeatureConfig`
   and transformed with the artefact's own imputer + scaler; order = `artifact.feature_names`.
-- **Background:** deterministic 100-row training sample (seed 42).
+- **Background:** none; `background_size: 0`. Tree-path-dependent attributions use
+  training-path cover statistics.
 - **Global importance:** mean `|SHAP|` per feature across 100 test engines.
 - **Local explanations:** 12 representative engines (6 best + 6 worst predicted); per-feature
   SHAP values, top-10 contributions, scaled + raw feature values.
-- **Additivity check:** `base_value + Σ SHAP ≈ prediction`; observed max abs error ≈ **1.85e-06**.
+- **Additivity check:** `base_value + Σ SHAP ≈ prediction`; observed max abs error ≈ **1.14e-13**.
 - Artefact: `reports/explainability/rul_shap_summary.json` (model version, dataset fingerprint,
   feature names, SHAP version, consistency, causation disclaimer).
 - **Caveat:** SHAP values are in the **scaled** feature space; contributions are **correlation,

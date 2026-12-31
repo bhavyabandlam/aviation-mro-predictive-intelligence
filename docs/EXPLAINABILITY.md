@@ -31,8 +31,9 @@ attributes the prediction to input features in a way that is:
 | Trained algorithm | `GradientBoostingRegressor` (best of 6 compared in Section 9.2) |
 | Preprocessing | `SimpleImputer(median)` → `StandardScaler`, fit on **train only** |
 | Feature count / order | 152 engineered rolling features, **sorted** (windows 3 & 5) |
-| Explainer | `shap.TreeExplainer(model, data=background, model_output="raw")` |
-| Background | Deterministic sample of 100 training rows (seed=42) |
+| Explainer | `shap.TreeExplainer(model, feature_perturbation="tree_path_dependent", model_output="raw")` |
+| Background | None; training-path cover statistics are used (`background_size: 0`) |
+| Additivity check | `check_additivity=True` |
 
 Because the model is a tree ensemble, `TreeExplainer` is **exact** (not a sampling
 approximation), fast, and requires no retraining.
@@ -97,12 +98,12 @@ failing.
 2. SHAP values are in **scaled** feature space (standardised), not original units.
 3. **Correlation, not causation** — attributions must not be read as causal effects.
 4. Local explanations cover 12 representative engines, not all 100.
-5. Background distribution is a deterministic 100-row training sample; different
-   backgrounds can shift attributions slightly.
+5. Tree-path-dependent attributions use training-path cover statistics; no
+   explicit background sample is used (`background_size: 0`).
 
 ## 9. Tests
 
-`tests/test_explainability.py` (15 tests, all passing) covers: SHAP availability
+`tests/test_explainability.py` (16 tests, all passing) covers: SHAP availability
 (hard requirement), explainer/model match, feature-name/order alignment,
 prediction↔explanation additivity, global-importance finiteness/ordering,
 provenance metadata, missing/malformed-input handling, JSON round-trip, and

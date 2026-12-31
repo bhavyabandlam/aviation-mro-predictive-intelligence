@@ -8,6 +8,27 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+### Added
+
+- Completed the FD003 benchmark through Phases 1–6: EDA (PR #14), feature
+  engineering and RUL/anomaly baselines (PR #15), frozen-model diagnostics,
+  anomaly ablation, and wording clarification (PRs #16 and #17), registry,
+  SHAP publication, and guardrail tests (PR #18), dashboard integration and
+  the combined 9/9 top-bar artifact-count test (PR #19), and this documentation
+  and CI/dependency review.
+- Added FD003 documentation for its versioned Parquet outputs, `.joblib`
+  artifacts, model metrics, dashboard selector, and evaluation boundaries.
+- Confirmed CI's `pytest -q` collects FD003 tests and the existing dependency
+  pins cover the FD003 stack; no workflow or requirements change was needed.
+
+### Known Issues
+
+- Eight local setup errors remain in `tests/test_explainability.py` at
+  `src/aviation_mro/explainability/rul_explainer.py:267`: SHAP sum `13.133493`
+  versus model output `13.639426`. This is an untouched FD001 follow-up.
+- One pre-existing `mypy src` error remains at
+  `src/aviation_mro/models/baseline.py:422` (`stats.probplot`).
+
 ## [1.2.0] - 2026-12-25
 
 ### Changed

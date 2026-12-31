@@ -12,7 +12,7 @@ The dashboard is the Streamlit presentation layer of a local-first Python applic
 - Entry point: `src/dashboard/app.py`; run from the repository root.
 - `app.py` adds `src/` to `sys.path`, configures structured logging, sets Streamlit page configuration, applies the theme, renders shared branding/status, declares the nine pages with `st.Page`, groups them with `st.navigation`, and runs the selected page.
 - Each page is a `render()` function under `src/dashboard/views/`.
-- `src/dashboard/data_loader.py` centralizes report, dataset, model-artifact and freshness loading. JSON/Parquet/model artifacts are read from `reports/`, `data/processed/` and `models/`; the maintenance-demand, inventory and future-buffer Parquet loaders use the application TTL cache.
+- `src/dashboard/data_loader.py` centralizes report, dataset, model-artifact and freshness loading. JSON/Parquet/joblib artifacts are read from `reports/`, `data/processed/` and `models/`; the maintenance-demand, inventory and future-buffer Parquet loaders use the application TTL cache.
 - `aviation_mro.reporting` supports CSV/HTML/report and PNG exports. Page and shared-component code should continue to use these existing helpers rather than introduce new business calculations.
 - Missing saved artefacts generally produce page-level warnings or empty states. The dashboard should not retrain models as part of normal rendering.
 
@@ -50,28 +50,30 @@ All pages use `dashboard.components` for presentation and `dashboard.data_loader
 
 | Page | Current loader calls / inputs | Backend work during page render |
 |---|---|---|
-| Executive Overview | RUL and anomaly model cards; default forecast results; inventory and financial analysis reports; model artefact status. | Summarizes saved artefacts for the overview; no training call. |
-| Data Explorer & Quality | `load_eda_report()`; saved EDA plots under `reports/eda/plots/`. | Displays saved FD001 analysis; no raw-data ingestion or model training. |
-| Engine Health & RUL | RUL model card, `load_rul_artifact()`, SHAP summary. | Loads saved RUL artefact through the loader; no retraining. |
-| Anomaly Analysis | Anomaly model card and `load_anomaly_detector()`. | Loads saved detector for status; no retraining. Results are anomaly candidates, not confirmed faults. |
+| Executive Overview | FD001/FD002/FD003 RUL and anomaly model cards; saved evaluation reports; default forecast results; inventory and financial analysis reports; model artefact status. | Summarizes saved artefacts for the selected dataset; no training call. |
+| Data Explorer & Quality | Dataset-specific EDA report and companion CSVs; optional saved plots under `reports/eda*/plots/`. | FD003 plots are optional; a missing `reports/eda_fd003/plots/` directory does not fail the page. |
+| Engine Health & RUL | Dataset-specific RUL model card, official-test evaluation and CV comparison; FD001/FD003 SHAP summaries. | Loads saved evaluation and explanation artefacts; no retraining. |
+| Anomaly Analysis | Dataset-specific anomaly model card and per-engine evidence. | FD003 outputs are unsupervised validation candidates only; there are no confirmed anomaly labels or established precision/recall. |
 | Maintenance Forecasting | Forecast-results JSON for the selected target and `load_maintenance_demand()` Parquet. | Displays saved baseline/backtest outputs and filters weekly data; no forecast training. |
 | Inventory Intelligence | `load_inventory_analysis()` JSON. | Displays saved inventory analysis/recommendations; filters are presentation-level. |
 | Financial Scenarios | `load_financial_analysis()` JSON. | Displays saved synthetic financial analysis and scenario outputs. |
-| Model Performance & Explainability | `load_rul_explanation()` SHAP JSON. | Displays saved SHAP output; regeneration is an offline command shown on the page. |
-| Data Sources & Model Registry | Data-source documentation, saved model/report metadata and artefact status. | Calls `MRODatabase.create_schema()` and `aviation_mro.services.model_registry.register_saved_artefacts()` when rendering the registry. Preserve this existing boundary; do not replace registry behavior with UI-only data. |
+| Model Performance & Explainability | Dataset-specific saved SHAP JSON and model evaluation. | Displays saved FD001/FD003 SHAP output; regeneration is an offline command shown on the page. |
+| Data Sources & Model Registry | Data-source documentation, saved model/report metadata and artefact status for all supported datasets. | Calls `MRODatabase.create_schema()` and `aviation_mro.services.model_registry.register_saved_artefacts()` when rendering the registry. Preserve this existing boundary; do not replace registry behavior with UI-only data. |
 
 ## 5. Data, model artifacts, metrics and provenance
 
 - **NASA C-MAPSS FD001:** simulated turbofan benchmark; the dashboard uses it for EDA, RUL and anomaly analysis. It is not real fleet telemetry. Source metadata, schema, checksums and limitations are in `docs/DATA_SOURCES.md`; raw files are under `data/raw/fd001/`.
+- **NASA C-MAPSS FD003:** simulated, single-operating-condition benchmark with two fault modes; dashboard reports and models are optional local artifacts. Processed Parquet uses `data/processed/fd003/CURRENT` → `versions/<run_id>/`; RUL and anomaly models are `.joblib` artifacts. No CondNorm artifact is registered.
 - **Synthetic MRO demand:** weekly demand for 5 shops × 3 part families, 156 weeks (2022-01-03–2024-12-23), seed 42. Dashboard input: `data/processed/maintenance_demand.parquet`; forecast outputs: `reports/forecasting/`.
 - **Synthetic inventory:** 150-part inventory data, seed 42; input `data/processed/inventory_data.parquet`; report `reports/inventory/inventory_analysis.json`.
 - **Synthetic financial data:** labour, fleet, downtime and cost assumptions, seed 42; source files under `data/processed/financial_*.parquet`; report `reports/financial/financial_analysis.json`. These are scenario estimates, not actual airline costs or realized savings.
 - Saved model/report artefacts include `models/baseline_rul_model_v2.pkl`, `models/anomaly_model.pkl`, `reports/model_card_baseline_v2.json`, `reports/anomaly_model_card.json`, `reports/forecasting/forecast_results*.json`, and `reports/explainability/rul_shap_summary.json`. Loader code also has a legacy RUL-model-card/artifact fallback.
+- FD003 artifacts include `models/fd003_rul_selected_v1.joblib` and `models/fd003_anomaly_v1.joblib`. The shared top-bar count increased from 7 to 9 artifacts across FD001, FD002 and FD003; FD003 contributes these two artifacts and has no CondNorm entry.
 - The project SRS records the FD001 RUL result as **MAE 13.49 cycles, RMSE 18.25 cycles, R² 0.807**. The UI must display values from the saved model card rather than hardcode these values.
 - Forecasting reports saved baseline/backtest metrics (including MAE, RMSE and WAPE); anomaly reports thresholds/rates but have no defensible precision/recall labels; inventory and finance display saved pipeline calculations. Do not imply more certainty than the source reports support.
 - SHAP includes global/local contributions and a consistency check; the project acceptance target is maximum absolute additivity error `< 1e-3`. Label SHAP contributions as correlation/association, not causation.
 - Provenance must stay visible: NASA simulated vs. synthetic business data, units, relevant period, freshness, and clear missing/error states. Do not present synthetic business results as operational airline records.
-- FD002 has a separate ingestion/normalization track and is **not a dashboard data source**. Do not change FD001 or FD002 data, processing, model artifacts or evaluation outputs as part of this UI work.
+- The dataset selector supports **FD001** (default), **FD002** and **FD003**. Three-way dispatch is implemented across Executive Overview, Data Explorer & Quality, Engine Health & RUL, Anomaly Analysis, Model Performance & Explainability, and Data Sources & Model Registry. FD002 and FD003 keep their distinct processing and evaluation boundaries.
 
 ## 6. Current UI/UX status, previous changes and known visual issues
 

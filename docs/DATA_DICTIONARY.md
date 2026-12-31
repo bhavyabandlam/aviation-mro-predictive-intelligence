@@ -76,3 +76,57 @@ Raw sensor values are overwritten in processed Parquet by condition-normalized v
 - Sensor physical units not specified by NASA in available documentation.
 - RUL capping strategy not documented (currently uncapped).
 - Scaling parameters stored in pickle; format may change in future.
+
+## 12. FD003 Dataset and Processed Features
+
+FD003 is the simulated NASA C-MAPSS benchmark with one operating condition and
+two fault modes. Its raw schema has 26 columns: `unit_id`, `cycle`, three
+operating settings, and `sensor_01` through `sensor_21`. The source report
+records 24,720 training rows and 16,596 test rows, with 100 engines in each
+split.
+
+### Versioned processed layout
+
+- Root: `data/processed/fd003/`
+- `CURRENT` contains the active run identifier and points to
+  `versions/<run_id>/`.
+- Each version contains `train_processed.parquet`, `test_processed.parquet`,
+  `test_rul_targets.parquet`, `metadata.json`, `feature_manifest.json`, and
+  `preprocessor.joblib`.
+- The current metadata identifies 24,720 train rows, 16,596 test rows, and
+  100 test RUL targets. Processed train/test schemas contain 85/83 columns,
+  respectively; the target file has 100 rows and 3 columns. This exported
+  feature preprocessor uses no scaling; its imputer is fitted on all FD003
+  training engines.
+
+### Feature and sensor handling
+
+- Five constant sensors are dropped: `sensor_01`, `sensor_05`, `sensor_16`,
+  `sensor_18`, and `sensor_19`.
+- `sensor_10` has zero IQR (near-constant) and is dropped in the selected RUL
+  model; it is not one of the five exactly constant channels.
+- The engineered temporal features are per-engine trailing-history features:
+  `lag1`, `diff1`, rolling mean, rolling standard deviation, and slope over
+  the trailing five cycles.
+- Four late-life slope groups have silhouette **0.4017** (about **0.402**);
+  these are exploratory/descriptive groupings, not validated fault-mode
+  labels.
+
+### FD003 anomaly sensor-context counts
+
+Both reports use top-3 robust-scaled deviation feature-slot occurrences across
+flagged rows, not deduplicated sensor counts per row. Their input imputation
+scopes differ:
+
+- Phase 2's `reports/model_card_fd003_anomaly.json` reports `sensor_04` **232**
+  and `sensor_11` **186** from raw engineered validation features transformed
+  by the model preprocessor fitted on the early-life fit rows.
+- Phase 3's `reports/fd003_diagnostics/fd003_diagnostics.json` and
+  `docs/DIAGNOSTICS_FD003.md` report **235** and **187**, respectively, from
+  versioned Parquet features whose export imputer was fitted on all training
+  engines (`metadata.json`); the diagnostic then applies the frozen anomaly
+  model's robust scaling.
+
+These source-specific counts are descriptive candidate context, not feature
+importance, causal attribution, or confirmed fault labels. Do not combine or
+substitute one report's figures for the other.

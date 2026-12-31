@@ -44,3 +44,43 @@ FD002 (NASA C-MAPSS) preprocessing, normalization and feature engineering for RU
 
 ## Current predictive model status
 No RUL predictive model has been trained or evaluated. This card documents preprocessing/normalization only.
+
+## FD003 RUL Model
+
+- **Dataset:** NASA C-MAPSS FD003, a simulated single-operating-condition benchmark.
+- **Selected model:** RandomForest; no scaling; `sensor_10` excluded from the
+  selected RUL feature set.
+- **Grouped cross-validation:** RMSE **15.348 cycles**.
+- **Official test:** 100 final-cycle engines; MAE **13.803 cycles**, RMSE
+  **18.694 cycles**, R² **0.7961**. No NASA asymmetric score is reported.
+- **Artifact:** `models/fd003_rul_selected_v1.joblib`. FD003 has no CondNorm
+  artifact.
+
+The saved explanation is
+`reports/explainability/fd003_rul_shap_summary.json`. Its global attributions
+differ from the Phase 3 reference by at most **3.55e-15**; the saved SHAP
+additivity check passed with maximum absolute error **1.88e-13**. SHAP values
+describe model associations, not causation.
+
+## FD003 Anomaly Candidate Scoring
+
+- **Model:** IsolationForest; artifact `models/fd003_anomaly_v1.joblib`.
+- **Validation only:** 1,132 candidates (**24.04%**) with `engine_age`, versus
+  766 (**16.27%**) for the sensor-only ablation. These are unsupervised
+  candidate scores, not confirmed anomalies. No confirmed labels or
+  precision/recall are established, and the official test set was not
+  evaluated for anomaly detection.
+- **Sensor-context provenance:** Both reports count top-3 robust-scaled
+  deviation feature-slot occurrences across flagged rows, without
+  deduplicating by row. The Phase 2 model card records `sensor_04` **232** and
+  `sensor_11` **186** (`reports/model_card_fd003_anomaly.json`), using raw
+  engineered validation features transformed by the early-life-fitted model
+  preprocessor. The Phase 3 replay records **235** and **187**, respectively
+  (`reports/fd003_diagnostics/fd003_diagnostics.json` and
+  `docs/DIAGNOSTICS_FD003.md`), using the versioned Parquet features, whose
+  imputer was fitted on all training engines per that version's `metadata.json`.
+  These are different imputation scopes; retain each figure with its source
+  rather than treating the counts as interchangeable.
+
+The registry entry `fd003_anomaly_v1` stores `top_sensor_context` as a list
+inside `entry.metrics` in `src/aviation_mro/services/model_registry.py`.

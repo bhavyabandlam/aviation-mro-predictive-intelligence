@@ -64,6 +64,21 @@ demand PNG export.
 - Mypy on `src/dashboard`: **passed**, 16 source files.
 - `git diff --check`: **passed**.
 
+## FD003 Phase 5 dataset integration
+
+The dashboard dataset selector supports FD001 (default), FD002 and FD003.
+Explicit three-way dispatch covers Executive Overview, Data Explorer & Quality,
+Engine Health & RUL, Anomaly Analysis, Model Performance & Explainability, and
+Data Sources & Model Registry. FD003 adds two `.joblib` model artifacts; the
+shared top-bar count increased from **7 to 9** across the supported datasets,
+with no CondNorm entry for FD003.
+
+The FD003 EDA view reads its saved report and companion tables. PNG plots under
+`reports/eda_fd003/plots/` are optional; if that directory is absent, the view
+continues without plots. FD003 anomaly output is presented as unsupervised
+validation candidate scoring only, with no confirmed labels or established
+precision/recall.
+
 Files changed for this interactive refinement:
 
 - `src/dashboard/charts.py`

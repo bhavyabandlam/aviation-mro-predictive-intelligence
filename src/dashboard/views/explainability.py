@@ -28,16 +28,24 @@ from dashboard import data_loader as dl
 
 SOURCE_LINEAGE = "NASA C-MAPSS FD001 (simulated benchmark)"
 SOURCE_LINEAGE_FD002 = "NASA C-MAPSS FD002 (simulated 6-regime benchmark)"
+SOURCE_LINEAGE_FD003 = "NASA C-MAPSS FD003 (simulated 1-condition, 2-fault benchmark)"
 
 
 def _source_lineage(dataset: str | None = None) -> str:
     active = dataset or ui.get_active_dataset()
-    return SOURCE_LINEAGE_FD002 if active == "FD002" else SOURCE_LINEAGE
+    try:
+        return {
+            "FD001": SOURCE_LINEAGE,
+            "FD002": SOURCE_LINEAGE_FD002,
+            "FD003": SOURCE_LINEAGE_FD003,
+        }[active]
+    except KeyError as exc:
+        raise ValueError(f"Unsupported C-MAPSS dataset: {active}") from exc
 
 
-def _explanation_lineage(expl: dict[str, Any], selection: str) -> str:
+def _explanation_lineage(expl: dict[str, Any], selection: str, dataset: str | None = None) -> str:
     """Describe the saved source/model and the selected export scope."""
-    parts = [SOURCE_LINEAGE]
+    parts = [_source_lineage(dataset)]
     for key, label in (
         ("model_version", "model_version"),
         ("model_algorithm", "model_algorithm"),
@@ -52,10 +60,12 @@ def _explanation_lineage(expl: dict[str, Any], selection: str) -> str:
     return "; ".join(parts)
 
 
-def _with_explanation_metadata(frame: pd.DataFrame, expl: dict[str, Any]) -> pd.DataFrame:
+def _with_explanation_metadata(
+    frame: pd.DataFrame, expl: dict[str, Any], dataset: str | None = None
+) -> pd.DataFrame:
     """Add available provenance fields to an export without inventing metadata."""
     result = frame.copy()
-    result["Source"] = SOURCE_LINEAGE
+    result["Source"] = _source_lineage(dataset)
     for column, key in (
         ("Model version", "model_version"),
         ("Model algorithm", "model_algorithm"),
@@ -533,9 +543,123 @@ def _render_fd002() -> None:
     )
 
 
+def _render_fd003() -> None:
+    ui.AeroCommandHeader(
+        title="Model Performance & Explainability",
+        subtitle="FD003 official RUL test and saved SHAP attributions",
+        source_kinds=["nasa_fd003"],
+        status="Dataset status: NASA C-MAPSS FD003 simulated 1-condition, 2-fault benchmark",
+    )
+    card = dl.load_fd003_rul_model_card()
+    official = dl.load_fd003_official_test_eval()
+    explanation = dl.load_fd003_rul_explanation()
+
+    if official is not None:
+        metrics = official.get("selected_model_metrics", {}) or {}
+        ui.section("Official one-time test evaluation")
+        ui.kpi_row(
+            [
+                {"label": "Test MAE", "value": f"{ui.fmt_num(metrics.get('mae'), 2)} cycles"},
+                {"label": "Test RMSE", "value": f"{ui.fmt_num(metrics.get('rmse'), 2)} cycles"},
+                {"label": "Test R²", "value": ui.fmt_num(metrics.get("r2"), 3)},
+                {"label": "Test engines", "value": str(official.get("n_test_engines", "—"))},
+            ]
+        )
+    else:
+        st.warning("FD003 official test evaluation is unavailable.")
+
+    if card is None:
+        ui.missing_artifact("FD003 RUL model card", "reports/model_card_fd003_rul.json")
+    else:
+        ui.section("Selected FD003 RUL model")
+        ui.AeroMetadataGrid(
+            [
+                {
+                    "label": "Algorithm",
+                    "value": "RandomForest",
+                    "detail": "Frozen FD003 RUL model",
+                },
+                {
+                    "label": "Scaling",
+                    "value": str(card.get("selected_scaling", "none")),
+                    "detail": "No feature scaling",
+                },
+                {
+                    "label": "sensor_10",
+                    "value": "Dropped",
+                    "detail": "Not included in the selected model",
+                },
+            ],
+            columns=3,
+        )
+
+    if explanation is None:
+        ui.missing_artifact(
+            "FD003 SHAP summary",
+            "reports/explainability/fd003_rul_shap_summary.json",
+        )
+    else:
+        importance = explanation.get("global_importance", []) or []
+        ui.section("FD003 global SHAP importance")
+        if importance:
+            count = st.slider(
+                "FD003 features to display",
+                min_value=1,
+                max_value=min(20, len(importance)),
+                value=min(10, len(importance)),
+                key="fd003_xai_global_feature_count",
+            )
+            top = importance[:count]
+            ui.AeroChartPanel(
+                title="FD003 global feature importance (mean |SHAP|)",
+                description="Saved SHAP attributions for the frozen RandomForest RUL model.",
+                render_fn=lambda: charts.render(
+                    charts.bar_chart(
+                        "FD003 mean |SHAP|",
+                        [str(item.get("feature", "")) for item in top][::-1],
+                        [float(item.get("mean_abs_shap", 0.0)) for item in top][::-1],
+                        x_title="Mean |SHAP|",
+                        y_title="Feature",
+                        horizontal=True,
+                        height=360,
+                    )
+                ),
+                show_table=False,
+            )
+        st.warning(
+            explanation.get(
+                "causation_disclaimer",
+                "SHAP attributions show model associations, not causation.",
+            )
+        )
+        if explanation.get("feature_space_note"):
+            st.caption(str(explanation["feature_space_note"]))
+        ui.limitations_box(
+            [str(item) for item in explanation.get("limitations", []) or []],
+            title="FD003 explainability limitations",
+        )
+
+    for path, label in (
+        (
+            dl.REPORTS_DIR / "fd003_rul_official_test_evaluation.json",
+            "FD003 official test freshness",
+        ),
+        (dl.REPORTS_DIR / "model_card_fd003_rul.json", "FD003 RUL model card freshness"),
+        (
+            dl.REPORTS_DIR / "explainability" / "fd003_rul_shap_summary.json",
+            "FD003 SHAP freshness",
+        ),
+    ):
+        ui.freshness_badge(path, label)
+
+
 def render() -> None:
     """Render the Explainability (SHAP) page."""
-    if ui.get_active_dataset() == "FD002":
+    dataset = ui.get_active_dataset()
+    if dataset == "FD003":
+        _render_fd003()
+        return
+    if dataset == "FD002":
         _render_fd002()
         return
     ui.AeroCommandHeader(

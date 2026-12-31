@@ -60,6 +60,15 @@ def _render_legend() -> None:
             "#4B8DFF",
         ),
         (
+            "NASA C-MAPSS FD003",
+            "Simulated one-condition benchmark",
+            (
+                "Single operating condition and two fault modes; exploratory slope groups are "
+                "not confirmed fault-mode labels."
+            ),
+            "#9578E8",
+        ),
+        (
             "Synthetic MRO",
             "Seeded synthetic operations",
             "Locally generated weekly demand, inventory and shop parameters (seed=42).",
@@ -129,6 +138,11 @@ def _render_reproducibility() -> None:
         "FD002 Official test evaluation": dl.load_fd002_official_test_eval(),
         "FD002 Anomaly model card": dl.load_fd002_anomaly_model_card(),
         "FD002 Explainability (SHAP)": dl.load_fd002_rul_explanation(),
+        "FD003 EDA report": dl.load_fd003_eda_report(),
+        "FD003 RUL model card": dl.load_fd003_rul_model_card(),
+        "FD003 Official test evaluation": dl.load_fd003_official_test_eval(),
+        "FD003 Anomaly model card": dl.load_fd003_anomaly_model_card(),
+        "FD003 Explainability (SHAP)": dl.load_fd003_rul_explanation(),
     }
 
     def _extract(report: dict[str, Any] | None) -> dict[str, str]:
@@ -243,6 +257,20 @@ def _render_artifacts() -> None:
     ]
     st.markdown("**FD002 Model Artefacts (6-regime benchmark)**")
     ui.data_table(fd002_rows)
+    fd003_status = dl.fd003_artifact_status()
+    fd003_rows = [
+        {
+            "Artifact": name,
+            "Status": "Present" if info["exists"] else "Missing",
+            "Size": f"{info['size_kb']:,.1f} KB" if info["exists"] else "—",
+            "Last modified (UTC)": (dl.artefact_freshness(info["path"]) if info["exists"] else None)
+            or "—",
+            "Path": _display_path(str(info["path"])),
+        }
+        for name, info in fd003_status.items()
+    ]
+    st.markdown("**FD003 Model Artefacts (single-condition benchmark)**")
+    ui.data_table(fd003_rows)
     st.caption("Presence and file sizes describe local saved artifacts, not live service health.")
 
 
@@ -290,7 +318,7 @@ def _render_model_registry() -> None:
             ui.export_section(
                 {"model_registry": df},
                 "provenance_model_registry",
-                source_lineage="NASA FD001 & FD002 + synthetic MRO business data",
+                source_lineage="NASA FD001, FD002 & FD003 + synthetic MRO business data",
                 synthetic=True,
                 label="Export model registry (CSV + HTML)",
             )
@@ -303,14 +331,21 @@ def _render_model_registry() -> None:
 def render() -> None:
     """Render the Data Provenance & Sources page."""
     active_dataset = ui.get_active_dataset()
+    dataset_descriptions = {
+        "FD001": "FD001 single-regime + synthetic MRO sources",
+        "FD002": "FD002 six-regime + synthetic MRO sources",
+        "FD003": "FD003 single-condition + synthetic MRO sources",
+    }
     ui.AeroCommandHeader(
         title="Data Sources & Model Registry",
-        subtitle=(
-            "FD002 six-regime + synthetic MRO sources"
-            if active_dataset == "FD002"
-            else "FD001 single-regime + synthetic MRO sources"
-        ),
-        source_kinds=["mixed_fd002" if active_dataset == "FD002" else "mixed"],
+        subtitle=dataset_descriptions[active_dataset],
+        source_kinds=[
+            {
+                "FD001": "mixed",
+                "FD002": "mixed_fd002",
+                "FD003": "mixed_fd003",
+            }[active_dataset]
+        ],
         status="Dataset status: Mixed sources",
     )
     source_catalog = _load_source_catalog()
@@ -323,6 +358,11 @@ def render() -> None:
         dl.REPORTS_DIR / "inventory" / "inventory_analysis.json",
         dl.REPORTS_DIR / "financial" / "financial_analysis.json",
         dl.REPORTS_DIR / "explainability" / "rul_shap_summary.json",
+        dl.REPORTS_DIR / "eda_fd003" / "eda_fd003_report.json",
+        dl.REPORTS_DIR / "model_card_fd003_rul.json",
+        dl.REPORTS_DIR / "fd003_rul_official_test_evaluation.json",
+        dl.REPORTS_DIR / "model_card_fd003_anomaly.json",
+        dl.REPORTS_DIR / "explainability" / "fd003_rul_shap_summary.json",
     ]
     present_reports = sum(path.exists() for path in report_paths)
     summary = st.columns(3)
@@ -378,6 +418,26 @@ def render() -> None:
             ui.freshness_badge(
                 dl.REPORTS_DIR / "explainability" / "fd002_rul_shap_summary.json",
                 "FD002 SHAP summary freshness",
+            )
+            ui.freshness_badge(
+                dl.REPORTS_DIR / "eda_fd003" / "eda_fd003_report.json",
+                "FD003 EDA report freshness",
+            )
+            ui.freshness_badge(
+                dl.REPORTS_DIR / "model_card_fd003_rul.json",
+                "FD003 RUL model card freshness",
+            )
+            ui.freshness_badge(
+                dl.REPORTS_DIR / "fd003_rul_official_test_evaluation.json",
+                "FD003 official test eval freshness",
+            )
+            ui.freshness_badge(
+                dl.REPORTS_DIR / "model_card_fd003_anomaly.json",
+                "FD003 anomaly model card freshness",
+            )
+            ui.freshness_badge(
+                dl.REPORTS_DIR / "explainability" / "fd003_rul_shap_summary.json",
+                "FD003 SHAP summary freshness",
             )
     with reproducibility_tab:
         _render_reproducibility()

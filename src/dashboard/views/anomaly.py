@@ -352,6 +352,84 @@ def _render_fd002_diagnostics() -> None:
     )
 
 
+def _render_fd003_diagnostics() -> None:
+    card = dl.load_fd003_anomaly_model_card()
+    if card is None:
+        ui.missing_artifact("FD003 anomaly model card", "reports/model_card_fd003_anomaly.json")
+        return
+
+    st.warning(
+        "FD003 outputs are unsupervised candidate scores only. There are no confirmed "
+        "anomaly labels, precision/recall is not established, and the official test set "
+        "was not evaluated for anomaly detection."
+    )
+    context = card.get("candidate_sensor_context", {}) or {}
+    ui.kpi_row(
+        [
+            {
+                "label": "Validation candidates",
+                "value": f"{card.get('validation_candidates', 0):,}",
+                "helper": f"of {card.get('validation_rows', 0):,} validation rows",
+            },
+            {
+                "label": "Validation candidate rate",
+                "value": ui.fmt_pct((card.get("validation_candidate_rate") or 0) * 100, 2),
+            },
+            {
+                "label": "Training early-life candidate rate",
+                "value": ui.fmt_pct((card.get("training_early_candidate_rate") or 0) * 100, 2),
+                "helper": "Early-life training assumption",
+            },
+            {
+                "label": "Contamination assumption",
+                "value": ui.fmt_num(card.get("contamination_assumption"), 3),
+            },
+        ]
+    )
+
+    per_engine = dl.load_fd003_anomaly_per_engine()
+    ui.section("Validation candidates by engine")
+    if per_engine is None:
+        st.info("FD003 per-engine validation anomaly CSV is unavailable.")
+    else:
+        ui.data_table(
+            [
+                {str(key): value for key, value in row.items()}
+                for row in per_engine.to_dict(orient="records")
+            ]
+        )
+        ui.csv_export_button(per_engine, "fd003_per_engine_validation_candidate_rates.csv")
+
+    ui.section("Descriptive candidate sensor context")
+    features = context.get("top_features", []) or []
+    if features:
+        ui.data_table(
+            [
+                {
+                    "Feature slot": item.get("feature", "—"),
+                    "Occurrence count": item.get("count", "—"),
+                }
+                for item in features
+                if isinstance(item, dict)
+            ]
+        )
+        st.caption(
+            "Counts are top-3 robust-scaled deviation feature-slot occurrences across "
+            "flagged rows; they are not deduplicated by row and are not causal attributions."
+        )
+    else:
+        st.info("FD003 candidate sensor-context counts are unavailable.")
+
+    ui.limitations_box(
+        [str(item) for item in card.get("limitations", []) or []],
+        title="FD003 anomaly evaluation boundaries",
+    )
+    ui.freshness_badge(
+        dl.REPORTS_DIR / "model_card_fd003_anomaly.json",
+        "FD003 anomaly model card freshness",
+    )
+
+
 def _render_fd001_diagnostics() -> None:
     card = dl.load_anomaly_model_card()
     if card is None:
@@ -420,7 +498,7 @@ def render() -> None:
     engine_id = ui.AeroCommandHeader(
         title="Anomaly Analysis",
         subtitle="Saved anomaly review evidence · candidates are not confirmed faults",
-        source_kinds=["nasa_fd002" if dataset == "FD002" else "nasa"],
+        source_kinds=[{"FD001": "nasa", "FD002": "nasa_fd002", "FD003": "nasa_fd003"}[dataset]],
         eyebrow="COMMAND CONSOLE / ANOMALY REVIEW",
         engine_options=cockpit.engine_options(dataset, "anomaly"),
         engine_key=f"aero_engine_{dataset.lower()}_anomaly",
@@ -429,7 +507,9 @@ def render() -> None:
     with failure_tab:
         cockpit.render_engine_cockpit(cockpit.build_engine_evidence(dataset, engine_id, "anomaly"))
     with diagnostics_tab:
-        if dataset == "FD002":
+        if dataset == "FD003":
+            _render_fd003_diagnostics()
+        elif dataset == "FD002":
             _render_fd002_diagnostics()
         else:
             _render_fd001_diagnostics()

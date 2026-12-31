@@ -31,6 +31,7 @@ EDA_PLOTS_DIR = REPORTS_DIR / "eda" / "plots"
 # Provenance metadata
 # ---------------------------------------------------------------------------
 SOURCE_NASA = "NASA C-MAPSS FD001 (simulated benchmark)"
+SOURCE_NASA_FD003 = "NASA C-MAPSS FD003 (simulated 1-condition, 2-fault benchmark)"
 SOURCE_SYNTHETIC_MRO = "Synthetic MRO business data"
 SOURCE_SYNTHETIC_FIN = "Synthetic MRO financial data"
 
@@ -345,6 +346,118 @@ def fd002_artifact_status() -> dict[str, dict[str, Any]]:
         "FD002 CondNorm (6 regimes)": MODELS_DIR / "fd002_condnorm_v1.pkl",
         "FD002 RUL model (HistGradientBoosting)": MODELS_DIR / "fd002_rul_cp2_selected_v1.pkl",
         "FD002 Anomaly model (IsolationForest)": MODELS_DIR / "fd002_anomaly_v1.pkl",
+    }
+    status: dict[str, dict[str, Any]] = {}
+    for name, path in artefacts.items():
+        exists = artifact_exists(path)
+        status[name] = {
+            "exists": exists,
+            "path": str(path),
+            "size_kb": round(path.stat().st_size / 1024, 1) if exists else 0.0,
+        }
+    return status
+
+
+# ---------------------------------------------------------------------------
+# NASA C-MAPSS FD003 provenance & dataset-aware loaders
+# ---------------------------------------------------------------------------
+FD003_DATA_DIR = DATA_DIR / "fd003"
+FD003_EDA_PLOTS_DIR = REPORTS_DIR / "eda_fd003" / "plots"
+
+
+def _fd003_version_dir() -> Path | None:
+    """Resolve the published FD003 Parquet version selected by CURRENT."""
+    current = FD003_DATA_DIR / "CURRENT"
+    try:
+        version = current.read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    if not version or Path(version).name != version:
+        return None
+    version_dir = FD003_DATA_DIR / "versions" / version
+    return version_dir if version_dir.is_dir() else None
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def load_fd003_split(split: str) -> pd.DataFrame | None:
+    """Load a processed FD003 split from the version referenced by CURRENT."""
+    if split not in {"train", "test"}:
+        raise ValueError(f"Unsupported FD003 split: {split}")
+    version_dir = _fd003_version_dir()
+    return load_parquet(version_dir / f"{split}_processed.parquet") if version_dir else None
+
+
+@ttl_cache(ttl_seconds=300, max_size=2)
+def load_fd003_test_rul_targets() -> pd.DataFrame | None:
+    """Load the official FD003 final-cycle RUL targets from CURRENT's version."""
+    version_dir = _fd003_version_dir()
+    return load_parquet(version_dir / "test_rul_targets.parquet") if version_dir else None
+
+
+def load_fd003_eda_report() -> dict[str, Any] | None:
+    return load_json(REPORTS_DIR / "eda_fd003" / "eda_fd003_report.json")
+
+
+def load_fd003_rul_model_card() -> dict[str, Any] | None:
+    return load_json(REPORTS_DIR / "model_card_fd003_rul.json")
+
+
+def load_fd003_official_test_eval() -> dict[str, Any] | None:
+    return load_json(REPORTS_DIR / "fd003_rul_official_test_evaluation.json")
+
+
+def load_fd003_anomaly_model_card() -> dict[str, Any] | None:
+    return load_json(REPORTS_DIR / "model_card_fd003_anomaly.json")
+
+
+@ttl_cache(ttl_seconds=300, max_size=4)
+def load_fd003_anomaly_per_engine() -> pd.DataFrame | None:
+    path = REPORTS_DIR / "fd003_anomaly_per_engine.csv"
+    if not artifact_exists(path):
+        return None
+    try:
+        return pd.read_csv(path)
+    except (OSError, ValueError, pd.errors.ParserError):
+        return None
+
+
+def load_fd003_rul_explanation() -> dict[str, Any] | None:
+    return load_json(REPORTS_DIR / "explainability" / "fd003_rul_shap_summary.json")
+
+
+@st.cache_resource(ttl=300, show_spinner=False)
+def load_fd003_rul_artifact() -> Any | None:
+    """Load the frozen FD003 RUL model, or return None when unavailable."""
+    path = MODELS_DIR / "fd003_rul_selected_v1.joblib"
+    if not artifact_exists(path):
+        return None
+    try:
+        import joblib
+
+        return joblib.load(path)
+    except Exception:
+        return None
+
+
+@st.cache_resource(ttl=300, show_spinner=False)
+def load_fd003_anomaly_artifact() -> Any | None:
+    """Load the frozen FD003 anomaly model, or return None when unavailable."""
+    path = MODELS_DIR / "fd003_anomaly_v1.joblib"
+    if not artifact_exists(path):
+        return None
+    try:
+        import joblib
+
+        return joblib.load(path)
+    except Exception:
+        return None
+
+
+def fd003_artifact_status() -> dict[str, dict[str, Any]]:
+    """Report only the saved FD003 RUL and anomaly model artifacts."""
+    artefacts = {
+        "FD003 RUL model (RandomForest)": MODELS_DIR / "fd003_rul_selected_v1.joblib",
+        "FD003 Anomaly model (IsolationForest)": MODELS_DIR / "fd003_anomaly_v1.joblib",
     }
     status: dict[str, dict[str, Any]] = {}
     for name, path in artefacts.items():

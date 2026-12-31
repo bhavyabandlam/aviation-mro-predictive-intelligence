@@ -91,11 +91,15 @@ __all__ = [
 def source_badge(kind: str) -> None:
     """Render a coloured provenance badge.
 
-    ``kind`` must be one of ``nasa``, ``synthetic_mro``, ``synthetic_fin``.
+    ``kind`` must be a registered NASA, synthetic, or mixed-source tag.
     """
     meta = {
         "nasa": ("NASA C-MAPSS FD001", "Simulated benchmark data"),
         "nasa_fd002": ("NASA C-MAPSS FD002", "Simulated 6-regime benchmark"),
+        "nasa_fd003": (
+            "NASA C-MAPSS FD003",
+            "Simulated 1-condition, 2-fault benchmark",
+        ),
         "synthetic_mro": ("Synthetic MRO", "Business data · seed=42"),
         "synthetic_fin": ("Synthetic Financial", "Cost data · seed=42"),
         "mixed": (
@@ -106,12 +110,21 @@ def source_badge(kind: str) -> None:
             "Mixed sources",
             "NASA FD002 simulation + Synthetic MRO data",
         ),
+        "mixed_fd003": (
+            "Mixed sources",
+            "NASA FD003 simulation + Synthetic MRO data",
+        ),
     }.get(kind)
     if meta is None:
         st.caption(f"Unknown source kind: {kind}")
         return
     label, detail = meta
-    css_kind = {"nasa_fd002": "nasa", "mixed_fd002": "mixed"}.get(kind, kind)
+    css_kind = {
+        "nasa_fd002": "nasa",
+        "mixed_fd002": "mixed",
+        "nasa_fd003": "nasa",
+        "mixed_fd003": "mixed",
+    }.get(kind, kind)
     st.markdown(
         f'<span class="aero-source-badge {css_kind}" aria-label="{escape(label)}: '
         f'{escape(detail)}"><span>{escape(label)}</span><small>{escape(detail)}</small></span>',
@@ -501,10 +514,12 @@ def _kind_label(kind: str) -> str:
     return {
         "nasa": "NASA FD001 · simulated",
         "nasa_fd002": "NASA FD002 · simulated (6 regimes)",
+        "nasa_fd003": "NASA FD003 · simulated (1 condition, 2 faults)",
         "synthetic_mro": "Synthetic MRO · seed=42",
         "synthetic_fin": "Synthetic financial · seed=42",
         "mixed": "Mixed sources",
         "mixed_fd002": "Mixed sources · FD002 + synthetic",
+        "mixed_fd003": "Mixed sources · FD003 + synthetic",
     }.get(kind, kind)
 
 
@@ -641,7 +656,11 @@ def AeroSidebarStatus() -> None:
     """Render compact dataset/model status near the bottom of the sidebar."""
     from dashboard import data_loader as dl
 
-    status = {**dl.model_artifact_status(), **dl.fd002_artifact_status()}
+    status = {
+        **dl.model_artifact_status(),
+        **dl.fd002_artifact_status(),
+        **dl.fd003_artifact_status(),
+    }
     present = sum(1 for info in status.values() if info.get("exists"))
     with st.sidebar:
         st.markdown(
@@ -669,7 +688,18 @@ def AeroCommandHeader(
     """
     is_dataset_view = bool(
         source_kinds
-        and any(kind in {"nasa", "nasa_fd002", "mixed", "mixed_fd002"} for kind in source_kinds)
+        and any(
+            kind
+            in {
+                "nasa",
+                "nasa_fd002",
+                "nasa_fd003",
+                "mixed",
+                "mixed_fd002",
+                "mixed_fd003",
+            }
+            for kind in source_kinds
+        )
     )
     selected_engine: str | None = None
     active_dataset = get_active_dataset() if is_dataset_view else None
@@ -692,11 +722,11 @@ def AeroCommandHeader(
                 control_columns = st.columns(3 if engine_options else 2, gap="small")
                 with control_columns[0]:
                     active_dataset = AeroDatasetSelector(dataset_widget_key)
-                regime = (
-                    "FD002 · 6 Regimes · CondNorm"
-                    if active_dataset == "FD002"
-                    else "FD001 · 1 Regime"
-                )
+                regime = {
+                    "FD001": "FD001 · 1 Regime",
+                    "FD002": "FD002 · 6 Regimes · CondNorm",
+                    "FD003": "FD003 · 1 Condition · 2 Faults · No CondNorm",
+                }[active_dataset]
                 with control_columns[1]:
                     st.markdown(
                         f'<div class="aero-regime-badge {active_dataset.lower()}" '
@@ -1304,7 +1334,11 @@ def AeroTopBar() -> None:
     """
     from dashboard import data_loader as dl
 
-    status = {**dl.model_artifact_status(), **dl.fd002_artifact_status()}
+    status = {
+        **dl.model_artifact_status(),
+        **dl.fd002_artifact_status(),
+        **dl.fd003_artifact_status(),
+    }
     present = sum(1 for info in status.values() if info.get("exists"))
     st.markdown(
         '<div class="aero-topbar">'
@@ -1321,14 +1355,14 @@ def AeroTopBar() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Dataset selection state (FD001 default; additive for FD002 integration)
+# Dataset selection state (FD001 default)
 # ---------------------------------------------------------------------------
 DATASET_STATE_KEY = "aerocore_dataset"
-SUPPORTED_DATASETS = ("FD001", "FD002")
+SUPPORTED_DATASETS = ("FD001", "FD002", "FD003")
 
 
 def get_active_dataset() -> str:
-    """Return the active C-MAPSS dataset ('FD001' or 'FD002').
+    """Return the active C-MAPSS dataset.
 
     Defaults to 'FD001' and degrades cleanly when called outside a
     Streamlit runtime (for example in unit tests).
@@ -1347,7 +1381,7 @@ def _persist_dataset_selection(widget_key: str) -> None:
 
 
 def AeroDatasetSelector(widget_key: str = "aerocore_dataset_selector") -> str:
-    """Render the shared, accessible FD001 / FD002 command-header control."""
+    """Render the shared, accessible FD001 / FD002 / FD003 dataset control."""
     current = get_active_dataset()
     if st.session_state.get(widget_key) != current:
         st.session_state[widget_key] = current
@@ -1359,7 +1393,7 @@ def AeroDatasetSelector(widget_key: str = "aerocore_dataset_selector") -> str:
         args=(widget_key,),
         label_visibility="collapsed",
         help=(
-            "Switches between the single-regime FD001 and six-regime FD002 benchmark. "
+            "Switches between the FD001, FD002, and FD003 NASA C-MAPSS benchmarks. "
             "Synthetic MRO planning views are unchanged."
         ),
         width="stretch",

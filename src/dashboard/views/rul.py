@@ -299,6 +299,122 @@ def _render_fd002_diagnostics() -> None:
     )
 
 
+def _render_fd003_diagnostics() -> None:
+    official = dl.load_fd003_official_test_eval()
+    card = dl.load_fd003_rul_model_card()
+    if official is None:
+        st.warning("FD003 official test evaluation is unavailable.")
+    else:
+        metrics = official.get("selected_model_metrics", {}) or {}
+        ui.section("FD003 Official Test Evaluation")
+        ui.kpi_row(
+            [
+                {"label": "Test MAE", "value": f"{ui.fmt_num(metrics.get('mae'), 2)} cycles"},
+                {"label": "Test RMSE", "value": f"{ui.fmt_num(metrics.get('rmse'), 2)} cycles"},
+                {"label": "Test R²", "value": ui.fmt_num(metrics.get("r2"), 3)},
+                {"label": "Test bias", "value": f"{ui.fmt_num(official.get('bias'), 2)} cycles"},
+                {
+                    "label": "Median absolute error",
+                    "value": f"{ui.fmt_num(official.get('median_absolute_error'), 2)} cycles",
+                },
+                {
+                    "label": "Maximum absolute error",
+                    "value": f"{ui.fmt_num(official.get('max_absolute_error'), 2)} cycles",
+                },
+            ]
+        )
+        st.caption(
+            f"{official.get('n_test_engines', '—')} final-cycle engine evaluations · "
+            f"{ui.fmt_model_name(official.get('selected_model', 'RandomForest'))} · "
+            f"scaling: {official.get('selected_scaling', 'none')}."
+        )
+
+    if card is None:
+        ui.missing_artifact("FD003 RUL model card", "reports/model_card_fd003_rul.json")
+        return
+
+    ui.section("Grouped cross-validation comparison")
+    cv_summary = card.get("cv_summary", []) or []
+    metric = st.selectbox(
+        "FD003 CV comparison metric",
+        ["mean_cv_rmse", "mean_cv_mae", "mean_cv_r2"],
+        format_func={
+            "mean_cv_rmse": "Mean CV RMSE",
+            "mean_cv_mae": "Mean CV MAE",
+            "mean_cv_r2": "Mean CV R²",
+        }.__getitem__,
+        key="fd003_rul_cv_metric",
+    )
+    rows = [item for item in cv_summary if isinstance(item, dict)]
+    if rows:
+        ui.data_table(
+            [
+                {
+                    "Model": item.get("model", "—"),
+                    "Scaling": item.get("scaling", "—"),
+                    "sensor_10 included": item.get("include_sensor_10", "—"),
+                    "Mean CV RMSE": ui.fmt_num(item.get("mean_cv_rmse"), 3),
+                    "Mean CV MAE": ui.fmt_num(item.get("mean_cv_mae"), 3),
+                    "Mean CV R²": ui.fmt_num(item.get("mean_cv_r2"), 3),
+                }
+                for item in rows
+            ]
+        )
+        ranked = sorted(
+            rows,
+            key=lambda item: float(item.get(metric, float("-inf"))),
+            reverse=metric == "mean_cv_r2",
+        )[:8]
+        labels = [
+            f"{item.get('model')} · {item.get('scaling')} · "
+            f"{'keep' if item.get('include_sensor_10') else 'drop'} sensor_10"
+            for item in ranked
+        ]
+        values = [float(item.get(metric, 0.0)) for item in ranked]
+        ui.AeroChartPanel(
+            title=f"FD003 top CV configurations · {metric}",
+            description=(
+                "Grouped engine-level cross-validation; official test data was not used for "
+                "selection."
+            ),
+            render_fn=lambda: charts.render(
+                charts.bar_chart(
+                    metric,
+                    labels,
+                    values,
+                    x_title="Configuration",
+                    y_title=metric,
+                    height=350,
+                )
+            ),
+            show_table=False,
+        )
+    else:
+        st.info("FD003 grouped-CV comparison is unavailable in the model card.")
+
+    ui.limitations_box(
+        [
+            "FD003 has one operating condition; it is not a six-regime dataset.",
+            "The selected model is RandomForest with no scaling and sensor_10 dropped.",
+            "The NASA asymmetric score is not reported for FD003.",
+            (
+                "Official test RUL labels are used only for this final-cycle evaluation, not for "
+                "model selection."
+            ),
+            "Reported predictions are analytics estimates, not airworthiness determinations.",
+        ],
+        title="FD003 RUL evaluation boundaries",
+    )
+    ui.freshness_badge(
+        dl.REPORTS_DIR / "model_card_fd003_rul.json",
+        "FD003 RUL model card freshness",
+    )
+    ui.freshness_badge(
+        dl.REPORTS_DIR / "fd003_rul_official_test_evaluation.json",
+        "FD003 official test freshness",
+    )
+
+
 def _render_fd001_diagnostics() -> None:
     card = dl.load_rul_model_card()
     if card is None:
@@ -342,7 +458,7 @@ def render() -> None:
     engine_id = ui.AeroCommandHeader(
         title="Engine Health & RUL",
         subtitle="Saved engine-cycle evidence and remaining-life evaluation",
-        source_kinds=["nasa_fd002" if dataset == "FD002" else "nasa"],
+        source_kinds=[{"FD001": "nasa", "FD002": "nasa_fd002", "FD003": "nasa_fd003"}[dataset]],
         eyebrow="COMMAND CONSOLE / ENGINE HEALTH",
         engine_options=cockpit.engine_options(dataset, "rul"),
         engine_key=f"aero_engine_{dataset.lower()}_rul",
@@ -351,7 +467,9 @@ def render() -> None:
     with failure_tab:
         cockpit.render_engine_cockpit(cockpit.build_engine_evidence(dataset, engine_id, "rul"))
     with metrics_tab:
-        if dataset == "FD002":
+        if dataset == "FD003":
+            _render_fd003_diagnostics()
+        elif dataset == "FD002":
             _render_fd002_diagnostics()
         else:
             _render_fd001_diagnostics()

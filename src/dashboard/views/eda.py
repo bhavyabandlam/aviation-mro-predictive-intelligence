@@ -10,11 +10,23 @@ from __future__ import annotations
 from html import escape
 from typing import Any
 
+import pandas as pd
 import streamlit as st
 
 from dashboard import charts
 from dashboard import components as ui
 from dashboard import data_loader as dl
+
+
+def _fd003_table(filename: str, fallback: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    path = dl.REPORTS_DIR / "eda_fd003" / filename
+    if path.is_file():
+        try:
+            records = pd.read_csv(path).to_dict(orient="records")
+            return [{str(key): value for key, value in item.items()} for item in records]
+        except (OSError, ValueError, pd.errors.ParserError):
+            pass
+    return [item for item in fallback if isinstance(item, dict)]
 
 
 def _sensor_names(report: dict[str, Any]) -> list[str]:
@@ -627,9 +639,166 @@ def _render_fd002() -> None:
     )
 
 
+def _render_fd003() -> None:
+    ui.AeroCommandHeader(
+        title="Data Explorer & Quality",
+        subtitle="Exploratory analysis of the NASA C-MAPSS FD003 single-condition benchmark",
+        source_kinds=["nasa_fd003"],
+        status="Dataset status: NASA C-MAPSS FD003 simulated 1-condition, 2-fault benchmark",
+    )
+    report = dl.load_fd003_eda_report()
+    if report is None:
+        ui.missing_artifact("FD003 EDA report", "reports/eda_fd003/eda_fd003_report.json")
+        return
+
+    datasets = report.get("datasets", []) or []
+    ui.section("Dataset profile")
+    ui.data_table(
+        [
+            {
+                "Split": item.get("split", "—"),
+                "Rows": item.get("rows", "—"),
+                "Engines": item.get("engines", "—"),
+                "Cycles": f"{item.get('cycle_min', '—')}–{item.get('cycle_max', '—')}",
+                "Missing cells": item.get("missing_cells", "—"),
+                "Duplicate rows": item.get("duplicate_rows", "—"),
+            }
+            for item in datasets
+            if isinstance(item, dict)
+        ]
+    )
+
+    assessment = report.get("assessment", {}) or {}
+    conditions = assessment.get("operating_conditions", {}) or {}
+    grouping = assessment.get("fault_mode_grouping", {}) or {}
+    ui.section("Operating conditions and exploratory slope groups")
+    ui.AeroMetadataGrid(
+        [
+            {
+                "label": "Operating condition",
+                "value": str(conditions.get("regime_count_inferred", "Single condition")),
+                "detail": str(conditions.get("interpretation", "Single operating condition")),
+            },
+            {
+                "label": "Exploratory slope groups",
+                "value": str(grouping.get("selected_cluster_count", "Unavailable")),
+                "detail": f"Silhouette {ui.fmt_num(grouping.get('silhouette_score'), 3)}",
+            },
+        ],
+        columns=2,
+    )
+    st.caption(
+        "Four-group late-life slope clustering is exploratory and descriptive only; "
+        "these groups are not confirmed fault-mode labels."
+    )
+
+    sensor_records = report.get("sensor_characteristics", []) or []
+    train_sensors = [
+        item for item in sensor_records if isinstance(item, dict) and item.get("split") == "train"
+    ]
+    flat_sensors: list[str] = []
+    for item in train_sensors:
+        sensor = item.get("sensor")
+        if item.get("classification") == "constant" and isinstance(sensor, str):
+            flat_sensors.append(sensor)
+    ui.section("Sensor characteristics")
+    if train_sensors:
+        ui.data_table(
+            [
+                {
+                    "Sensor": item.get("sensor", "—"),
+                    "Classification": item.get("classification", "—"),
+                    "IQR": ui.fmt_num(item.get("iqr"), 4),
+                    "Standard deviation": ui.fmt_num(item.get("std"), 4),
+                }
+                for item in train_sensors
+            ]
+        )
+        if flat_sensors:
+            st.caption(f"Constant training sensors: {', '.join(flat_sensors)}.")
+        st.caption(
+            "sensor_10 has zero IQR and is dropped from the selected RUL model; "
+            "it is not one of the five fully constant channels."
+        )
+    else:
+        st.info("FD003 sensor-characteristic records are unavailable.")
+
+    ui.section("Operating settings")
+    settings = _fd003_table(
+        "fd003_settings_assessment.csv",
+        report.get("settings", []) or [],
+    )
+    if settings:
+        ui.data_table(settings)
+    else:
+        st.info("FD003 operating-settings records are unavailable.")
+
+    ui.section("Exploratory engine slope groups")
+    groups = _fd003_table(
+        "fd003_exploratory_groups.csv",
+        (assessment.get("fault_mode_grouping", {}) or {}).get("groups", []) or [],
+    )
+    if groups:
+        ui.data_table(groups)
+    else:
+        st.info("FD003 exploratory slope-group records are unavailable.")
+    st.caption(
+        "The four slope groups are descriptive exploratory clusters only, not confirmed "
+        "fault-mode labels."
+    )
+
+    for report_key, title, filename in (
+        (
+            "train_test_distribution_shift",
+            "Train/test distribution shift",
+            "fd003_distribution_shift.csv",
+        ),
+        ("degradation_trends", "Descriptive degradation trends", "fd003_degradation_trends.csv"),
+    ):
+        records = _fd003_table(filename, report.get(report_key, []) or [])
+        ui.section(title)
+        if records:
+            ui.data_table([item for item in records if isinstance(item, dict)])
+            ui.csv_export_button(pd.DataFrame(records), filename)
+        else:
+            st.info(f"{title} are unavailable.")
+
+    limitations = report.get("limitations", []) or []
+    if limitations:
+        ui.limitations_box(
+            [str(item) for item in limitations],
+            title="FD003 EDA boundaries",
+        )
+
+    ui.section("Saved EDA plots")
+    plot_dir = dl.FD003_EDA_PLOTS_DIR
+    plots = report.get("plots", []) or []
+    shown = 0
+    if plot_dir.is_dir():
+        columns = st.columns(2)
+        for index, filename in enumerate(plots):
+            if not isinstance(filename, str):
+                continue
+            path = plot_dir / filename
+            if path.is_file():
+                with columns[index % 2]:
+                    st.image(str(path), caption=filename, width="stretch")
+                shown += 1
+    if shown == 0:
+        st.info("No saved FD003 EDA PNG plots were found; report tables remain available.")
+    ui.freshness_badge(
+        dl.REPORTS_DIR / "eda_fd003" / "eda_fd003_report.json",
+        "FD003 EDA report freshness",
+    )
+
+
 def render() -> None:
     """Render the Data Quality & EDA page."""
-    if ui.get_active_dataset() == "FD002":
+    dataset = ui.get_active_dataset()
+    if dataset == "FD003":
+        _render_fd003()
+        return
+    if dataset == "FD002":
         _render_fd002()
         return
     ui.AeroCommandHeader(

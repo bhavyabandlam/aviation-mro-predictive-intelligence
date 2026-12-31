@@ -77,7 +77,15 @@ def _read_csv(path: Path) -> pd.DataFrame:
 
 def _frame(dataset: str, split: str) -> pd.DataFrame:
     try:
-        loaded = dl.load_fd001_split(split) if dataset == "FD001" else dl.load_fd002_split(split)
+        loaded: pd.DataFrame | None
+        if dataset == "FD001":
+            loaded = dl.load_fd001_split(split)
+        elif dataset == "FD002":
+            loaded = dl.load_fd002_split(split)
+        elif dataset == "FD003":
+            loaded = dl.load_fd003_split(split)
+        else:
+            raise ValueError(f"Unsupported C-MAPSS dataset: {dataset}")
     except (OSError, ValueError) as exc:
         LOGGER.warning("Could not load %s %s engine observations: %s", dataset, split, exc)
         return pd.DataFrame()
@@ -85,7 +93,14 @@ def _frame(dataset: str, split: str) -> pd.DataFrame:
 
 
 def _explanation(dataset: str) -> dict[str, Any]:
-    loaded = dl.load_rul_explanation() if dataset == "FD001" else dl.load_fd002_rul_explanation()
+    if dataset == "FD001":
+        loaded = dl.load_rul_explanation()
+    elif dataset == "FD002":
+        loaded = dl.load_fd002_rul_explanation()
+    elif dataset == "FD003":
+        loaded = dl.load_fd003_rul_explanation()
+    else:
+        raise ValueError(f"Unsupported C-MAPSS dataset: {dataset}")
     return loaded or {}
 
 
@@ -127,17 +142,29 @@ def engine_options(dataset: str, view: str) -> list[str]:
                 options = _unit_keys(card.get("test_per_engine_errors"))
         return options
 
-    if view == "anomaly":
+    if dataset == "FD002" and view == "anomaly":
         per_engine = _read_csv(dl.REPORTS_DIR / "fd002_anomaly_per_engine.csv")
         if "unit_id" in per_engine:
             return _unique_units(per_engine["unit_id"].tolist())
         card = dl.load_fd002_anomaly_model_card() or {}
         return _unit_keys(card.get("per_engine_validation_anomaly_rate"))
 
-    per_engine = _read_csv(dl.REPORTS_DIR / "fd002_official_test_per_engine.csv")
+    if dataset == "FD002":
+        per_engine = _read_csv(dl.REPORTS_DIR / "fd002_official_test_per_engine.csv")
+    elif dataset == "FD003" and view == "anomaly":
+        loaded = dl.load_fd003_anomaly_per_engine()
+        per_engine = loaded if isinstance(loaded, pd.DataFrame) else pd.DataFrame()
+    elif dataset == "FD003":
+        per_engine = _read_csv(dl.REPORTS_DIR / "fd003_rul_official_test_per_engine.csv")
+    else:
+        raise ValueError(f"Unsupported C-MAPSS dataset: {dataset}")
+    if view == "anomaly" and dataset == "FD003":
+        if "unit_id" in per_engine:
+            return _unique_units(per_engine["unit_id"].tolist())
+        return []
     if "unit_id" in per_engine:
         return _unique_units(per_engine["unit_id"].tolist())
-    frame = _frame("FD002", "test")
+    frame = _frame(dataset, "test")
     if "unit_id" in frame:
         return _unique_units(frame["unit_id"].tolist())
     return []
@@ -304,20 +331,32 @@ def _anomaly_records(
         threshold = _numeric(card.get("default_threshold"))
         return cycles, rate, None, None, threshold
 
-    card = dl.load_fd002_anomaly_model_card() or {}
-    per_engine = _read_csv(dl.REPORTS_DIR / "fd002_anomaly_per_engine.csv")
+    if dataset == "FD002":
+        card = dl.load_fd002_anomaly_model_card() or {}
+        per_engine = _read_csv(dl.REPORTS_DIR / "fd002_anomaly_per_engine.csv")
+    elif dataset == "FD003":
+        card = dl.load_fd003_anomaly_model_card() or {}
+        loaded = dl.load_fd003_anomaly_per_engine()
+        per_engine = loaded if isinstance(loaded, pd.DataFrame) else pd.DataFrame()
+    else:
+        raise ValueError(f"Unsupported C-MAPSS dataset: {dataset}")
     if per_engine.empty or "unit_id" not in per_engine:
-        return [], None, None, None, _numeric(card.get("threshold"))
+        threshold = card.get("threshold", card.get("default_threshold"))
+        return [], None, None, None, _numeric(threshold)
     rows = per_engine.loc[per_engine["unit_id"].astype(str) == engine_id]
     if rows.empty:
-        return [], None, None, None, _numeric(card.get("threshold"))
+        return [], None, None, None, _numeric(card.get("threshold", card.get("default_threshold")))
     row = rows.iloc[0]
     return (
         [],
-        _numeric(row.get("anomaly_rate")),
-        int(row["n_flagged"]) if pd.notna(row.get("n_flagged")) else None,
+        _numeric(row.get("anomaly_rate", row.get("candidate_rate"))),
+        int(row["n_flagged"])
+        if pd.notna(row.get("n_flagged"))
+        else int(row["n_candidates"])
+        if pd.notna(row.get("n_candidates"))
+        else None,
         int(row["n_cycles"]) if pd.notna(row.get("n_cycles")) else None,
-        _numeric(card.get("threshold")),
+        _numeric(card.get("threshold", card.get("default_threshold"))),
     )
 
 
@@ -336,7 +375,7 @@ def _rul_series(
     elif dataset == "FD001" and split == "train":
         max_cycle = cycles.max()
         remaining = max_cycle - cycles
-    elif dataset == "FD002" and split == "test" and official is not None:
+    elif dataset in {"FD002", "FD003"} and split == "test" and official is not None:
         remaining = float(official["true_rul"]) + float(official["final_cycle"]) - cycles
     elif local is not None and _numeric(local.get("prediction")) is not None:
         return [int(local["cycle"])], [float(local["prediction"])]
@@ -351,7 +390,9 @@ def _rul_series(
 
 def build_engine_evidence(dataset: str, engine_id: str | None, view: str) -> EngineEvidence:
     """Load saved observations and report-backed model evidence for an engine."""
-    normalized_dataset = "FD002" if dataset.upper() == "FD002" else "FD001"
+    normalized_dataset = dataset.upper()
+    if normalized_dataset not in {"FD001", "FD002", "FD003"}:
+        raise ValueError(f"Unsupported C-MAPSS dataset: {dataset}")
     empty = pd.DataFrame()
     if not engine_id:
         return EngineEvidence(
@@ -388,9 +429,13 @@ def build_engine_evidence(dataset: str, engine_id: str | None, view: str) -> Eng
             split_label, source = "train", train
         else:
             split_label, source = "test", test
-    elif view == "anomaly":
+    elif normalized_dataset == "FD002" and view == "anomaly":
         split_label, source = "train", train
-    else:
+    elif normalized_dataset == "FD002":
+        split_label, source = "test", test
+    elif normalized_dataset == "FD003" and view == "anomaly":
+        split_label, source = "train", train
+    elif normalized_dataset == "FD003":
         split_label, source = "test", test
 
     selected = _engine_frame(source, engine_id)
@@ -433,8 +478,13 @@ def build_engine_evidence(dataset: str, engine_id: str | None, view: str) -> Eng
     if baseline.empty:
         baseline = train
 
-    if normalized_dataset == "FD002":
-        official_data = _read_csv(dl.REPORTS_DIR / "fd002_official_test_per_engine.csv")
+    if normalized_dataset in {"FD002", "FD003"} and view != "anomaly":
+        path = (
+            dl.REPORTS_DIR / "fd002_official_test_per_engine.csv"
+            if normalized_dataset == "FD002"
+            else dl.REPORTS_DIR / "fd003_rul_official_test_per_engine.csv"
+        )
+        official_data = _read_csv(path)
         official_rows = (
             official_data.loc[official_data["unit_id"].astype(str) == engine_id]
             if "unit_id" in official_data
@@ -446,7 +496,7 @@ def build_engine_evidence(dataset: str, engine_id: str | None, view: str) -> Eng
 
     prediction = _numeric(official.get("predicted_rul")) if official is not None else None
     observed_rul = _numeric(official.get("true_rul")) if official is not None else None
-    if local_record is not None:
+    if local_record is not None and normalized_dataset != "FD003":
         local_prediction = _numeric(local_record.get("prediction"))
         if local_prediction is not None:
             prediction = local_prediction
@@ -455,7 +505,7 @@ def build_engine_evidence(dataset: str, engine_id: str | None, view: str) -> Eng
         if official is not None and pd.notna(official.get("final_cycle"))
         else None
     )
-    if current_cycle is None and local_record is not None:
+    if current_cycle is None and local_record is not None and normalized_dataset != "FD003":
         raw_cycle = _numeric(local_record.get("cycle"))
         current_cycle = int(raw_cycle) if raw_cycle is not None else None
     if current_cycle is None:
@@ -512,15 +562,15 @@ def build_engine_evidence(dataset: str, engine_id: str | None, view: str) -> Eng
         )
         progress_label = "Elapsed progress"
     else:
-        rul_card = (
-            dl.load_rul_model_card()
-            if normalized_dataset == "FD001"
-            else dl.load_fd002_official_test_eval()
-        ) or {}
-        test_metrics = rul_card.get("test_metrics", {}) or {}
-        metric_value = (
-            test_metrics.get("mae") if normalized_dataset == "FD001" else rul_card.get("mae")
-        )
+        if normalized_dataset == "FD001":
+            rul_card = dl.load_rul_model_card() or {}
+            metric_value = (rul_card.get("test_metrics", {}) or {}).get("mae")
+        elif normalized_dataset == "FD002":
+            rul_card = dl.load_fd002_official_test_eval() or {}
+            metric_value = rul_card.get("mae")
+        else:
+            rul_card = dl.load_fd003_official_test_eval() or {}
+            metric_value = (rul_card.get("selected_model_metrics", {}) or {}).get("mae")
         hero_label = "Fleet test MAE"
         hero_value = (
             f"{ui.fmt_num(metric_value, 2)} cycles" if metric_value is not None else "Unavailable"
@@ -840,6 +890,8 @@ def _render_cockpit_grid(evidence: EngineEvidence) -> None:
                 footer = "Saved anomaly-attribution cycles are marked."
             elif evidence.dataset == "FD002":
                 footer = "No saved FD002 cycle-level anomaly scores."
+            elif evidence.dataset == "FD003":
+                footer = "No saved FD003 cycle-level anomaly scores."
             else:
                 footer = "No saved cycle-level anomaly attribution."
             st.markdown(

@@ -90,6 +90,142 @@ def _build_financial_summary(fin: dict[str, Any] | None) -> dict[str, Any]:
     }
 
 
+def _render_fd003_portfolio() -> None:
+    """Render FD003 held-out RUL results and validation-only anomaly candidates."""
+    rul_card = dl.load_fd003_rul_model_card()
+    test_eval = dl.load_fd003_official_test_eval()
+    anomaly_card = dl.load_fd003_anomaly_model_card()
+    anomaly_per_engine = dl.load_fd003_anomaly_per_engine()
+
+    test_evaluation = test_eval or {}
+    metrics = test_evaluation.get("selected_model_metrics", {}) or {}
+    if metrics:
+        ui.kpi_row(
+            [
+                {
+                    "label": "Official test MAE",
+                    "value": f"{ui.fmt_num(metrics.get('mae'), 2)} cycles",
+                },
+                {
+                    "label": "Official test RMSE",
+                    "value": f"{ui.fmt_num(metrics.get('rmse'), 2)} cycles",
+                },
+                {"label": "Official test R²", "value": ui.fmt_num(metrics.get("r2"), 3)},
+                {
+                    "label": "Test engines",
+                    "value": str(test_evaluation.get("n_test_engines", "—")),
+                },
+            ]
+        )
+    else:
+        ui.AeroEmptyState("FD003 official test metrics are unavailable.")
+
+    ui.section("FD003 RUL validation comparison")
+    comparison = (rul_card or {}).get("cv_summary", []) or []
+    if comparison:
+        ui.data_table(
+            [
+                {
+                    "Model": item.get("model", "—"),
+                    "Scaling": item.get("scaling", "—"),
+                    "sensor_10 included": item.get("include_sensor_10", "—"),
+                    "CV RMSE": ui.fmt_num(item.get("mean_cv_rmse"), 3),
+                    "CV MAE": ui.fmt_num(item.get("mean_cv_mae"), 3),
+                    "CV R²": ui.fmt_num(item.get("mean_cv_r2"), 3),
+                }
+                for item in comparison
+                if isinstance(item, dict)
+            ]
+        )
+        st.caption(
+            "Grouped engine-level CV; selected RandomForest configuration: no scaling, "
+            "sensor_10 dropped."
+        )
+    else:
+        ui.AeroEmptyState("FD003 grouped-CV comparison is unavailable.")
+
+    ui.section("Validation-only anomaly candidates")
+    validation = anomaly_card or {}
+    candidate_count = validation.get("validation_candidates")
+    validation_rows = validation.get("validation_rows")
+    candidate_rate = validation.get("validation_candidate_rate")
+    if candidate_count is not None and validation_rows:
+        ui.kpi_row(
+            [
+                {
+                    "label": "Validation candidates",
+                    "value": (
+                        f"{ui.fmt_num(candidate_count, 0)} / {ui.fmt_num(validation_rows, 0)}"
+                    ),
+                    "helper": (
+                        f"{ui.fmt_pct(float(candidate_rate or 0) * 100, 2)} of validation rows"
+                    ),
+                }
+            ]
+        )
+    else:
+        ui.AeroEmptyState("FD003 validation anomaly candidate metrics are unavailable.")
+    if anomaly_per_engine is not None and not anomaly_per_engine.empty:
+        ui.data_table(
+            [
+                {str(key): value for key, value in row.items()}
+                for row in anomaly_per_engine.to_dict(orient="records")
+            ]
+        )
+    else:
+        st.info("FD003 per-engine validation candidate rates are unavailable.")
+    st.caption(
+        "Unsupervised validation candidates only; there are no confirmed anomaly labels, "
+        "precision/recall is not established, and anomaly detection was not evaluated "
+        "on the official test set."
+    )
+
+    with st.expander("FD003 evidence freshness & evaluation boundaries", expanded=False):
+        freshness_items = [
+            (dl.REPORTS_DIR / "model_card_fd003_rul.json", "FD003 RUL model card"),
+            (
+                dl.REPORTS_DIR / "fd003_rul_official_test_evaluation.json",
+                "FD003 official test evaluation",
+            ),
+            (
+                dl.REPORTS_DIR / "model_card_fd003_anomaly.json",
+                "FD003 anomaly model card",
+            ),
+        ]
+        ui.AeroMetadataGrid(
+            [
+                {
+                    "label": label,
+                    "value": dl.artefact_freshness(path) or "Unknown",
+                    "detail": "Saved report modification time · UTC",
+                }
+                for path, label in freshness_items
+            ],
+            columns=3,
+        )
+        ui.limitations_box(
+            [
+                (
+                    "FD003 is a simulated, single-operating-condition benchmark with two fault "
+                    "modes; slope clusters are exploratory descriptions, not confirmed fault-mode "
+                    "labels."
+                ),
+                "The selected RUL model is a RandomForest with no scaling and sensor_10 dropped.",
+                "The NASA asymmetric score is not reported for FD003.",
+                (
+                    "Anomaly scores are unsupervised validation candidates only; no confirmed "
+                    "labels or precision/recall are available, and the official test set was not "
+                    "evaluated for anomaly detection."
+                ),
+                (
+                    "These results are saved analytics, not live telemetry or an airworthiness "
+                    "determination."
+                ),
+            ],
+            title="FD003 evaluation boundaries",
+        )
+
+
 def _render_fd002_portfolio() -> None:
     """Render saved FD002 portfolio metrics and supporting evidence."""
     rul_card = dl.load_fd002_rul_model_card()
@@ -511,7 +647,7 @@ def render() -> None:
     engine_id = ui.AeroCommandHeader(
         title="Executive Overview",
         subtitle="Saved engine-health evidence · portfolio decision support",
-        source_kinds=["nasa_fd002" if dataset == "FD002" else "nasa"],
+        source_kinds=[{"FD001": "nasa", "FD002": "nasa_fd002", "FD003": "nasa_fd003"}[dataset]],
         eyebrow="COMMAND CONSOLE / EXECUTIVE",
         engine_options=options,
         engine_key=f"aero_engine_{dataset.lower()}_executive",
@@ -525,7 +661,9 @@ def render() -> None:
         width="stretch",
     )
     if selected_view == "Portfolio Metrics":
-        if dataset == "FD002":
+        if dataset == "FD003":
+            _render_fd003_portfolio()
+        elif dataset == "FD002":
             _render_fd002_portfolio()
         else:
             _render_fd001_portfolio()

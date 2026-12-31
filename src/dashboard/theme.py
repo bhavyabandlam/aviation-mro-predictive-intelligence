@@ -898,6 +898,7 @@ _CSS = f"""
 }}
 .aero-regime-badge.fd001 {{ border-color: rgba(77,155,255,0.34); color: #A9C9F0; }}
 .aero-regime-badge.fd002 {{ border-color: rgba(32,197,216,0.32); color: #A5DDE1; }}
+.aero-regime-badge.fd003 {{ border-color: rgba(149,120,232,0.36); color: #C9B9F1; }}
 [data-testid="stDataFrame"] {{
   max-width: 100%; min-width: 0; border: 1px solid {HAIRLINE};
   border-radius: 0.5rem; overflow-x: auto; overflow-y: hidden;
@@ -985,6 +986,7 @@ button[data-selected="true"] {{
   font-size: 0.67rem; font-weight: 650; letter-spacing: 0.02em;
 }}
 .aero-regime-badge.fd002 {{ border-color: rgba(75,141,255,0.32); color: #B5C9E6; }}
+.aero-regime-badge.fd003 {{ border-color: rgba(149,120,232,0.36); color: #C9B9F1; }}
 .aero-topbar-item {{ display: inline-flex; align-items: center; gap: 0.25rem; }}
 .aero-kpi-label {{ font-size: 0.68rem; }}
 .aero-kpi-icon {{ color: var(--aero-accent, {CYAN}); }}

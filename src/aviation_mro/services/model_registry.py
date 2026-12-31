@@ -127,6 +127,8 @@ class ModelRegistryService:
             self._build_anomaly_entry,
             self._build_fd002_rul_entry,
             self._build_fd002_anomaly_entry,
+            self._build_fd003_rul_entry,
+            self._build_fd003_anomaly_entry,
         ]
 
         entries: list[ModelRegistryEntry] = []
@@ -458,6 +460,168 @@ class ModelRegistryService:
                 "Caveat: sensor_01/05/18/19 are flat across all 6 regimes, "
                 "sensor_10 has a -51.9 sigma discrete step spike in cluster 4, "
                 "and sensor_16 varies only in cluster 1."
+            ),
+        )
+
+    def _build_fd003_rul_entry(self) -> ModelRegistryEntry | None:
+        card_path = REPORTS_DIR / "model_card_fd003_rul.json"
+        test_eval_path = REPORTS_DIR / "fd003_rul_official_test_evaluation.json"
+        artifact_path = MODELS_DIR / "fd003_rul_selected_v1.joblib"
+        card = _load_json(card_path)
+        if card is None:
+            logger.warning("Model card not found: %s", card_path)
+            return None
+        if not artifact_path.exists():
+            logger.warning("Model artefact not found: %s", artifact_path)
+            return None
+
+        test_eval = _load_json(test_eval_path) or {}
+        selected_name = card.get("selected_model", "RandomForest")
+        selected_scaling = card.get("selected_scaling")
+        sensor_10_included = card.get("sensor_10_included")
+        feature_names = card.get("selected_features", [])
+        cv_row: dict[str, Any] = next(
+            (
+                row
+                for row in card.get("cv_summary", [])
+                if row.get("model") == selected_name
+                and row.get("scaling") == selected_scaling
+                and row.get("include_sensor_10") is sensor_10_included
+            ),
+            {},
+        )
+        selected_metrics = test_eval.get("selected_model_metrics", {})
+        baseline_metrics = test_eval.get("dummy_mean_baseline_metrics", {})
+
+        fingerprint = {"train_FD003.txt": card.get("training_sha256", "")}
+        for key, filename in (
+            ("test_sha256", "test_FD003.txt"),
+            ("rul_sha256", "RUL_FD003.txt"),
+        ):
+            value = test_eval.get(key)
+            if isinstance(value, str) and value:
+                fingerprint[filename] = value
+
+        metrics: dict[str, Any] = {
+            "cv_mae": cv_row.get("mean_cv_mae"),
+            "cv_rmse": cv_row.get("mean_cv_rmse"),
+            "cv_r2": cv_row.get("mean_cv_r2"),
+            "cv_std_mae": cv_row.get("std_cv_mae"),
+            "cv_std_rmse": cv_row.get("std_cv_rmse"),
+        }
+        if selected_metrics:
+            metrics.update(
+                {
+                    "test_mae": selected_metrics.get("mae"),
+                    "test_rmse": selected_metrics.get("rmse"),
+                    "test_r2": selected_metrics.get("r2"),
+                    "test_bias": test_eval.get("bias"),
+                    "test_median_absolute_error": test_eval.get("median_absolute_error"),
+                    "test_max_absolute_error": test_eval.get("max_absolute_error"),
+                    "n_test_engines": test_eval.get("n_test_engines"),
+                    "baseline_test_mae": baseline_metrics.get("mae"),
+                    "baseline_test_rmse": baseline_metrics.get("rmse"),
+                    "baseline_test_r2": baseline_metrics.get("r2"),
+                }
+            )
+
+        algorithm = {
+            "RandomForest": "RandomForestRegressor",
+            "GradientBoosting": "GradientBoostingRegressor",
+            "HistGradientBoosting": "HistGradientBoostingRegressor",
+            "LinearRegression": "LinearRegression",
+            "Ridge": "Ridge",
+        }.get(selected_name, selected_name)
+        test_note = (
+            (
+                f"Official test evaluated once ({test_eval.get('n_test_engines')} engines): "
+                f"RMSE={selected_metrics.get('rmse'):.2f}, "
+                f"MAE={selected_metrics.get('mae'):.2f}, "
+                f"R2={selected_metrics.get('r2'):.3f}."
+            )
+            if all(
+                isinstance(selected_metrics.get(key), (int, float)) for key in ("rmse", "mae", "r2")
+            )
+            else "Official test evaluation report not found."
+        )
+
+        return ModelRegistryEntry(
+            model_id="fd003_rul_v1",
+            model_name=selected_name,
+            version="1",
+            algorithm=algorithm,
+            dataset_fingerprint=fingerprint,
+            features=feature_names,
+            params={
+                "dataset": "FD003",
+                "n_features": len(feature_names),
+                "rul_cap": card.get("rul_cap", 125),
+                "random_seed": card.get("seed", 42),
+                "cv_folds": card.get("cv_folds"),
+                "selected_scaling": selected_scaling,
+                "sensor_10_included": sensor_10_included,
+                "hyperparameters": card.get("candidate_parameters", {}).get(selected_name, {}),
+            },
+            metrics=metrics,
+            random_seed=card.get("seed", 42),
+            artifact_path=str(artifact_path),
+            training_date=_artifact_mtime_iso(artifact_path),
+            notes=(
+                f"FD003 grouped-CV RUL model ({selected_name}, {len(feature_names)} features, "
+                f"scaling={selected_scaling}, sensor_10_included={sensor_10_included}, "
+                f"RUL cap={card.get('rul_cap', 125)}). {test_note} "
+                "No NASA asymmetric score is reported."
+            ),
+        )
+
+    def _build_fd003_anomaly_entry(self) -> ModelRegistryEntry | None:
+        card_path = REPORTS_DIR / "model_card_fd003_anomaly.json"
+        artifact_path = MODELS_DIR / "fd003_anomaly_v1.joblib"
+        card = _load_json(card_path)
+        if card is None:
+            logger.warning("Model card not found: %s", card_path)
+            return None
+        if not artifact_path.exists():
+            logger.warning("Model artefact not found: %s", artifact_path)
+            return None
+
+        algorithm = card.get("algorithm", "IsolationForest")
+        contamination = card.get("contamination_assumption", 0.05)
+        feature_names = card.get("feature_names", [])
+        context = card.get("candidate_sensor_context", {})
+        return ModelRegistryEntry(
+            model_id="fd003_anomaly_v1",
+            model_name=algorithm,
+            version="1",
+            algorithm=algorithm,
+            dataset_fingerprint={"train_FD003.txt": card.get("training_sha256", "")},
+            features=feature_names,
+            params={
+                "dataset": "FD003",
+                "n_features": len(feature_names),
+                "seed": card.get("seed", 42),
+                "contamination_assumption": contamination,
+                "threshold": card.get("threshold"),
+                "early_life_window": card.get("early_life_window", {}),
+                "engine_disjoint": card.get("engine_disjoint"),
+            },
+            metrics={
+                "training_early_candidate_rate": card.get("training_early_candidate_rate"),
+                "training_early_candidates": card.get("training_early_candidates"),
+                "validation_candidate_rate": card.get("validation_candidate_rate"),
+                "validation_candidates": card.get("validation_candidates"),
+                "n_validation_rows": card.get("validation_rows"),
+                "top_sensor_context": context.get("top_sensors", []),
+            },
+            random_seed=card.get("seed", 42),
+            artifact_path=str(artifact_path),
+            training_date=_artifact_mtime_iso(artifact_path),
+            notes=(
+                "FD003 unsupervised IsolationForest candidate-scoring model; "
+                f"contamination assumption={contamination}, "
+                f"validation candidate rate={card.get('validation_candidate_rate')}. "
+                "FD003 has no confirmed anomaly labels; candidate scores are not confirmed "
+                "failure detections and precision/recall are not established."
             ),
         )
 
